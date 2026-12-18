@@ -1,0 +1,30 @@
+# 运行时依赖（版本与 2026-11-23 本机验证过的环境一致）
+fastapi==0.135.1
+uvicorn==0.41.0
+SQLAlchemy==2.1.8
+asyncpg==0.32.0
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.3
+pydantic==2.14.3
+pydantic-settings==2.13.1
+structlog==26.1.0
+redis==8.1.0
+aioboto3==15.5.0
+pymilvus==2.5.18
+httpx==0.28.1
+PyMuPDF==1.27.2.3
+python-multipart==0.0.22
+PyYAML==6.0.3
+
+# LangGraph：会话记忆 / checkpointer
+langgraph==1.2.22
+langgraph-checkpoint-postgres==3.2.1
+
+# 开发与测试
+pytest==9.2.0
+pytest-asyncio==1.4.1.post1
+ruff==0.15.5
+./packages/harness
+
+# 阅读问答 trace
+langfuse==5.2.0

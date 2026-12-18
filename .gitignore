@@ -1,1 +1,14 @@
 backend/.env
+.spring-api-helper.json
+backend/.env.example
+/output/
+
+# Backend local environments, caches, and build outputs
+/backend/.venv/
+/backend/**/__pycache__/
+/backend/**/.pytest_cache/
+/backend/**/.ruff_cache/
+/backend/packages/*/build/
+/backend/packages/*/dist/
+/backend/packages/*/*.egg-info/
+/backend/*.log

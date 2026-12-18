@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Any
 
 from pydantic import BaseModel
@@ -24,15 +25,20 @@ class FileDecl(BaseModel):
     mime: str
 
 
-class CreateBookRequest(BaseModel):
+class CreateBookBody(BaseModel):
     """创建书籍请求（POST /v1/books，application/json）。"""
 
-    book_id: str | None = None
     title: str | None = None
     author: str | None = None
     file: FileDecl
     skill_config: dict[str, Any] | None = None
     metadata: dict[str, Any] | None = None
+
+
+class CreateBookRequest(CreateBookBody):
+    """兼容直接调用 service 时传入的幂等书籍 ID。"""
+
+    book_id: str | None = None
 
 
 class FileSummary(BaseModel):
@@ -80,6 +86,34 @@ class BookStatusView(BaseModel):
 
     id: str
     status: str
+
+
+class BookPage(BaseModel):
+    items: list[Book]
+    next_offset: int | None
+
+
+class DocumentChunk(BaseModel):
+    ord: int
+    text: str
+    heading_path: tuple[str, ...]
+    page_start: int | None
+    page_end: int | None
+    char_start: int
+    char_end: int
+
+
+class BookDocumentPage(BaseModel):
+    book_id: str
+    document_revision: str
+    chunks: list[DocumentChunk]
+    next_start: int | None
+
+
+def document_revision(version: tuple[datetime, str | None]) -> str:
+    updated_at, job_id = version
+    value = f"{updated_at.astimezone(UTC).isoformat()}:{job_id or ''}"
+    return sha256(value.encode("utf-8")).hexdigest()
 
 
 class UploadTicket(BaseModel):

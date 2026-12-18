@@ -1,0 +1,2343 @@
+{
+  "run_date": "2026-12-04",
+  "case_set_sha256": "96cf3505bc2cec7ad4c97320660a796a4971acf26d862331b81176662219fd72",
+  "repeat": 3,
+  "embedding_host": "dashscope.aliyuncs.com",
+  "versions": {
+    "通论": [
+      "2026-12-02 03:50:29.108188+00:00",
+      "job_01M8TDYB9BH2X10SEVY0BEVS8P"
+    ],
+    "韩昌黎文集": [
+      "2026-12-02 03:13:55.022036+00:00",
+      "job_01M8RXT449KVBKSS3MEYBS4QW5"
+    ]
+  },
+  "config": {
+    "vector_k": 20,
+    "keyword_k": 20,
+    "rrf_k": 60,
+    "rerank_candidates": 20,
+    "final_k": 5,
+    "recall_budget_s": 3.0,
+    "rerank_budget_s": 2.0,
+    "embedding_model": "text-embedding-v3",
+    "rerank_model": null,
+    "concurrency": 1
+  },
+  "summary": [
+    {
+      "group": "all",
+      "variants": {
+        "vector": {
+          "n": 60,
+          "scored": 54,
+          "p50_ms": 782.9,
+          "p95_ms": 813.9,
+          "degraded": 0,
+          "recall": 0.972,
+          "hit": 0.833,
+          "mrr": 0.62
+        },
+        "literal": {
+          "n": 60,
+          "scored": 54,
+          "p50_ms": 11.7,
+          "p95_ms": 26.8,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.611,
+          "mrr": 0.546
+        },
+        "rrf": {
+          "n": 60,
+          "scored": 54,
+          "p50_ms": 768.7,
+          "p95_ms": 998.6,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.812
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "development",
+      "variants": {
+        "vector": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 782.4,
+          "p95_ms": 813.9,
+          "degraded": 0,
+          "recall": 0.944,
+          "hit": 0.778,
+          "mrr": 0.639
+        },
+        "literal": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 12.1,
+          "p95_ms": 27.0,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.667,
+          "mrr": 0.611
+        },
+        "rrf": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 785.9,
+          "p95_ms": 1200.6,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.861
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "holdout",
+      "variants": {
+        "vector": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 789.9,
+          "p95_ms": 815.1,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 0.889,
+          "mrr": 0.602
+        },
+        "literal": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 9.7,
+          "p95_ms": 22.1,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.556,
+          "mrr": 0.481
+        },
+        "rrf": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 609.7,
+          "p95_ms": 803.8,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.763
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "quote",
+      "variants": {
+        "vector": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 794.0,
+          "p95_ms": 975.5,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.792
+        },
+        "literal": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 12.1,
+          "p95_ms": 26.8,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 613.9,
+          "p95_ms": 1200.6,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "term",
+      "variants": {
+        "vector": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 786.4,
+          "p95_ms": 978.5,
+          "degraded": 0,
+          "recall": 0.917,
+          "hit": 0.5,
+          "mrr": 0.417
+        },
+        "literal": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 10.5,
+          "p95_ms": 113.2,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 0.833,
+          "mrr": 0.639
+        },
+        "rrf": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 772.5,
+          "p95_ms": 1682.5,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.783
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "semantic",
+      "variants": {
+        "vector": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 776.3,
+          "p95_ms": 806.1,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.653
+        },
+        "literal": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 13.1,
+          "p95_ms": 27.0,
+          "degraded": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 604.6,
+          "p95_ms": 998.6,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.653
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "no_evidence",
+      "variants": {
+        "vector": {
+          "n": 6,
+          "scored": 0,
+          "p50_ms": 603.7,
+          "p95_ms": 613.4,
+          "degraded": 0,
+          "with_candidates": 6
+        },
+        "literal": {
+          "n": 6,
+          "scored": 0,
+          "p50_ms": 4.2,
+          "p95_ms": 10.5,
+          "degraded": 0,
+          "with_candidates": 0
+        },
+        "rrf": {
+          "n": 6,
+          "scored": 0,
+          "p50_ms": 787.2,
+          "p95_ms": 803.5,
+          "degraded": 0,
+          "with_candidates": 6
+        }
+      },
+      "rerank_applied": 0
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "variants": {
+        "vector": {
+          "p95_ms": 806.1,
+          "degraded": 0,
+          "recall": 0.972,
+          "hit": 0.833,
+          "mrr": 0.62
+        },
+        "literal": {
+          "p95_ms": 23.1,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.611,
+          "mrr": 0.546
+        },
+        "rrf": {
+          "p95_ms": 1005.3,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.812
+        }
+      }
+    },
+    {
+      "round": 2,
+      "variants": {
+        "vector": {
+          "p95_ms": 813.9,
+          "degraded": 0,
+          "recall": 0.972,
+          "hit": 0.833,
+          "mrr": 0.62
+        },
+        "literal": {
+          "p95_ms": 26.8,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.611,
+          "mrr": 0.546
+        },
+        "rrf": {
+          "p95_ms": 997.7,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.812
+        }
+      }
+    },
+    {
+      "round": 3,
+      "variants": {
+        "vector": {
+          "p95_ms": 800.9,
+          "degraded": 0,
+          "recall": 0.972,
+          "hit": 0.833,
+          "mrr": 0.62
+        },
+        "literal": {
+          "p95_ms": 21.2,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.611,
+          "mrr": 0.546
+        },
+        "rrf": {
+          "p95_ms": 992.8,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.812
+        }
+      }
+    }
+  ],
+  "provisional_p95_limit_ms": {
+    "vector": 980,
+    "literal": 40,
+    "rrf": 1210
+  },
+  "samples": [
+    {
+      "case": "h01",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 798.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 15.3,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 600.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h02",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 975.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 12.1,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 986.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h03",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 798.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 12.8,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 1005.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h04",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 799.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 20.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "rrf": {
+          "ms": 972.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h05",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 797.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 0.5,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 113.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 1682.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h06",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 602.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 12.8,
+          "degraded": false,
+          "returned": 3,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 796.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 783.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 11.7,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 795.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 806.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 23.1,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 582.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 786.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 11.5,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 781.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 613.4,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 3.6,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 787.2,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    },
+    {
+      "case": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 797.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 12.6,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 593.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 795.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 9.5,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 787.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 804.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 8.8,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 589.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 592.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 7.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 803.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 791.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 10.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "rrf": {
+          "ms": 592.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.2
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 596.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 6.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 606.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 797.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 17.4,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 574.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 594.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 9.7,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 602.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 590.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 12.1,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 589.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 596.9,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 4.0,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 602.0,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    },
+    {
+      "case": "h01",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 794.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 8.9,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 613.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h02",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 780.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 11.7,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 1200.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h03",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 782.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 12.1,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 791.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h04",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 595.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 6.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "rrf": {
+          "ms": 616.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h05",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 578.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 0.5,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 10.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 997.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h06",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 813.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 26.8,
+          "degraded": false,
+          "returned": 3,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 768.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 588.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 14.0,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 795.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 587.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 27.0,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 568.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 803.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 11.7,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 588.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 591.2,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 4.2,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 803.5,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    },
+    {
+      "case": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 803.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 9.3,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 785.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 596.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 8.9,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 612.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 793.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 26.8,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 762.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 801.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 9.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 604.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 978.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 7.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "rrf": {
+          "ms": 792.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.2
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 813.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 18.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 772.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 795.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 11.0,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 803.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 793.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 22.1,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 791.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 586.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 15.9,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 583.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 604.3,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 10.5,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 579.5,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    },
+    {
+      "case": "h01",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 593.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 8.8,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 610.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h02",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 782.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 13.6,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 604.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h03",
+      "split": "development",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 592.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 21.2,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 793.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h04",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 775.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 11.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "rrf": {
+          "ms": 605.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h05",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 786.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 0.5,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 20.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 594.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h06",
+      "split": "development",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 585.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 10.8,
+          "degraded": false,
+          "returned": 3,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 992.8,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 793.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 23.8,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 581.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 593.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 13.9,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 782.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 799.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 11.9,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 785.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 609.9,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 8.3,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 795.0,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    },
+    {
+      "case": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 795.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 13.6,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 578.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 815.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 12.8,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 774.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 596.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.25
+        },
+        "literal": {
+          "ms": 9.5,
+          "degraded": false,
+          "returned": 1,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 592.1,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 800.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        },
+        "literal": {
+          "ms": 7.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "rrf": {
+          "ms": 609.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 789.9,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "literal": {
+          "ms": 8.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "rrf": {
+          "ms": 787.5,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.2
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 593.2,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 7.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 800.0,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 597.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 13.1,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 604.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 776.3,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        },
+        "literal": {
+          "ms": 11.6,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 998.6,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 606.4,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        },
+        "literal": {
+          "ms": 18.7,
+          "degraded": false,
+          "returned": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        },
+        "rrf": {
+          "ms": 767.7,
+          "degraded": false,
+          "returned": 5,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "union_recall": 1.0
+    },
+    {
+      "case": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "rerank_status": null,
+      "rerank_reason": null,
+      "variants": {
+        "vector": {
+          "ms": 603.7,
+          "degraded": false,
+          "returned": 5
+        },
+        "literal": {
+          "ms": 6.8,
+          "degraded": false,
+          "returned": 0
+        },
+        "rrf": {
+          "ms": 802.2,
+          "degraded": false,
+          "returned": 5
+        }
+      }
+    }
+  ]
+}

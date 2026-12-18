@@ -7,7 +7,7 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String,
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.models import Base, CreateAtMixin, UpdateAtMixin
+from app.infra.database.models import Base, CreateAtMixin, UpdateAtMixin
 
 
 class Book(Base, CreateAtMixin, UpdateAtMixin):
@@ -22,7 +22,7 @@ class Book(Base, CreateAtMixin, UpdateAtMixin):
         Index("ix_books_user_sha256", "user_id", "file_sha256"),
     )
 
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(200))
     author: Mapped[str | None] = mapped_column(String(100))
@@ -50,6 +50,13 @@ class Book(Base, CreateAtMixin, UpdateAtMixin):
         return f"<Book id={self.id!r} title={self.title!r} status={self.status!r}>"
 
 
+class BookIdCounter(Base):
+    __tablename__ = "book_id_counters"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    last_number: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
 class BookJob(Base, CreateAtMixin, UpdateAtMixin):
     """书本 ingest / purge 异步任务。
 
@@ -64,7 +71,7 @@ class BookJob(Base, CreateAtMixin, UpdateAtMixin):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     book_id: Mapped[str] = mapped_column(
-        String(32),
+        Text,
         ForeignKey("books.id", ondelete="CASCADE"),
         index=True,
     )
@@ -93,3 +100,32 @@ class BookJob(Base, CreateAtMixin, UpdateAtMixin):
             f"<BookJob id={self.id!r} book_id={self.book_id!r} "
             f"stage={self.stage!r} progress={self.progress!r}>"
         )
+
+
+class BookParsedText(Base):
+    __tablename__ = "book_parsed_texts"
+
+    book_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("books.id", ondelete="CASCADE"), primary_key=True
+    )
+    job_id: Mapped[str] = mapped_column(String(32))
+    parser: Mapped[str] = mapped_column(String(32))
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class BookChunk(Base):
+    __tablename__ = "book_chunks"
+
+    book_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("books.id", ondelete="CASCADE"), primary_key=True
+    )
+    ord: Mapped[int] = mapped_column(Integer, primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    heading_path: Mapped[list[str]] = mapped_column(JSONB)
+    page_start: Mapped[int | None] = mapped_column(Integer)
+    page_end: Mapped[int | None] = mapped_column(Integer)
+    char_start: Mapped[int] = mapped_column(BigInteger)
+    char_end: Mapped[int] = mapped_column(BigInteger)
+    page_spans: Mapped[list[dict[str, int]]] = mapped_column(JSONB)
+    strategy_version: Mapped[str] = mapped_column(String(32))

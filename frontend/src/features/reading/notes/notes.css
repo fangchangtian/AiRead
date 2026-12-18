@@ -1,0 +1,42 @@
+.notebook {
+  width: min(740px, 94vw);
+  max-height: 88dvh;
+  padding: 0 24px 24px;
+  border: 1px solid #dedbd2;
+  border-radius: 14px;
+  background: #fffefb;
+  color: #292e2a;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.notebook::backdrop { background: #20251f66; }
+.notebook header, .notebook form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notebook header {
+  position: sticky;
+  top: 0;
+  background: inherit;
+  justify-content: space-between;
+  padding: 14px 0;
+  z-index: 1;
+}
+.notebook fieldset { padding: 0; border: 0; min-width: 0; }
+.notebook article { border-top: 1px solid #dedbd2; padding: 18px 0; scroll-margin-top: 76px; }
+.notebook :is(textarea, select, input:not([type=checkbox])) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #cdcfc6;
+  border-radius: 7px;
+  padding: 8px;
+  font: inherit;
+}
+.notebook form :is(input, textarea) { flex: 1 1 240px; }
+.notebook small { display: block; color: #646c61; }
+.notebook summary, .notebook label { cursor: pointer; font-weight: 600; }
+.notebook details { margin: 16px 0; }
+.notebook a { color: #285846; }

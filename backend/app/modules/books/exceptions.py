@@ -39,6 +39,12 @@ class BookIdTaken(BookError):
     message = "book_id 已被占用"
 
 
+class ParsedTextNotFound(BookError):
+    status_code = 404
+    code = "PARSED_TEXT_NOT_FOUND"
+    message = "该书还没有可查看的解析文本"
+
+
 class InvalidState(BookError):
     """当前状态不允许该操作 → 409。"""
 

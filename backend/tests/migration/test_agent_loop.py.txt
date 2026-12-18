@@ -1,0 +1,854 @@
+import asyncio
+import json
+from copy import deepcopy
+from datetime import timedelta
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy.exc import SQLAlchemyError
+
+from ai_read_harness.checkpoints.state import AgentState, InvalidCheckpoint, ToolOutcomeUnknown
+from ai_read_harness.context.providers import ProviderStep
+from ai_read_harness.context.store import ContextKey
+from ai_read_harness.context.strategy import agent_collection_plan
+from ai_read_harness.context.writes import ContextWrite
+from ai_read_harness.exceptions import ContextError, ExecutionTimeoutError
+from ai_read_harness.models.exceptions import (
+    InvalidModelRequest, LLMConnectionError, LLMRateLimitError, LLMTimeoutError,
+)
+from ai_read_harness.middleware import MiddlewareEngine, MiddlewareRejected
+from ai_read_harness.models import FinishReason, InputTokenCount, ModelCapabilities, ModelMessage, ModelResponse, ModelToolCall, ModelUsage
+from ai_read_harness.prompts.builder import PromptContext, PromptInput, PromptReference
+from ai_read_harness.run.context import RunContext
+from ai_read_harness.run.exceptions import RunCancellationRequested, RunLeaseLost
+from ai_read_harness.run.models import RunStatus
+from ai_read_harness.runtime.loop import AgentLimitReached, AgentLimits, AgentLoop
+from ai_read_harness.runtime.graph import drive_graph
+from ai_read_harness.runtime.runner import RunRunner
+from ai_read_harness.tools import ToolBinding, ToolCallRejected, ToolRegistry
+from app.modules.runs.execution import CheckpointWriteFailed, RunAttemptExecutor, RunExecution
+
+
+class ScriptedModel:
+    def __init__(self, *responses, context_window=300) -> None:
+        self.responses = iter(responses)
+        self.requests = []
+        self.window = context_window
+
+    def capabilities(self, model):
+        return ModelCapabilities(context_window=self.window, supports_tools=True)
+
+    def count_input_tokens(self, request):
+        size = sum(len(message.content or "") for message in request.messages) + 5 * len(request.tools)
+        return InputTokenCount(tokens=size, precision="estimated")
+
+    async def invoke(self, request, *, timeout_seconds, on_text=None):
+        self.requests.append(request)
+        return next(self.responses)
+
+
+class MemoryRepository:
+    def __init__(self):
+        self.run = SimpleNamespace(id=uuid4(), attempt=1, checkpoint_revision=0, thread_id="thread", config_version="v1",
+                                   checkpoint=AgentState().model_dump(mode="json"))
+        self.steps = []
+        self.finishes = []
+        self.reject_step = None
+        self.error = None
+
+    async def cancellation_pending(self, run_id, attempt):
+        assert run_id == self.run.id
+        if attempt != self.run.attempt:
+            raise RunLeaseLost()
+        if self.error:
+            raise self.error
+        return False
+
+    async def save_checkpoint(self, run_id, attempt, revision, state):
+        await self.cancellation_pending(run_id, attempt)
+        assert revision == self.run.checkpoint_revision
+        if state.step == self.reject_step:
+            raise SQLAlchemyError("test checkpoint failure")
+        self.steps.append(state.step)
+        self.run.checkpoint = state.model_dump(mode="json")
+        self.run.checkpoint_revision += 1
+        return self.run.checkpoint_revision
+
+    async def finish(self, run_id, attempt, status, *, result, error_code):
+        self.finishes.append((status, result, error_code))
+
+    def execution(self, *, deadline=None):
+        # Copy the attempt identity; a worker replacement must not change the old attempt's fence.
+        run = SimpleNamespace(**vars(self.run))
+        return RunExecution(self, run, RunContext("thread", str(run.id), deadline, "v1"))
+
+
+PROMPT = PromptInput(model="test", system_instructions="Help", user_input="Question", max_output_tokens=12,
+                     timeout_seconds=2, context=PromptContext(history=(ModelMessage(role="user", content="Older"),)))
+LIMITS = AgentLimits(max_steps=3)
+
+
+def reply(text="Answer", *, usage=ModelUsage(input_tokens=6, output_tokens=4)):
+    return ModelResponse(finish_reason=FinishReason.STOP, message=ModelMessage(role="assistant", content=text), usage=usage)
+
+
+def call_tools(*values, usage=ModelUsage(total_tokens=10)):
+    calls = tuple(ModelToolCall(provider_call_id=f"call-{index}", name="local__lookup", arguments={"n": n})
+                  for index, n in enumerate(values))
+    return ModelResponse(finish_reason=FinishReason.TOOL_CALLS, message=ModelMessage(role="assistant", tool_calls=calls), usage=usage)
+
+
+def registry(handler, *, retry_safe=False, context_output_fields=()):
+    tools = ToolRegistry()
+    tools.register(ToolBinding(
+        source="local", name="lookup", description="Lookup",
+        input_schema={"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]},
+        handler=handler, retry_safe=retry_safe, context_output_fields=context_output_fields,
+    ))
+    return tools
+
+
+async def test_graph_business_step_then_resume_and_replay_terminal_answer():
+    calls = []
+
+    async def lookup(call, context):
+        calls.append(call.arguments["n"])
+        return call.arguments["n"]
+
+    model = ScriptedModel(call_tools(1, 2), reply())
+    loop = AgentLoop(model, registry(lookup), 1)
+    repo, saver = MemoryRepository(), InMemorySaver()
+    tools = ("local__lookup",)
+    first = await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, saver, single_step=True)
+    assert (first.status, first.steps, calls) == ("continue", 1, [1, 2])
+    final = await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, saver)
+    assert (final.answer, final.steps, final.reported_tokens) == ("Answer", 2, 20)
+    assert await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, saver) == final
+    assert calls == [1, 2] and len(model.requests) == 2
+    with pytest.raises(InvalidCheckpoint):
+        await drive_graph(loop, repo.execution(), PROMPT.model_copy(update={"user_input": "other"}), LIMITS, tools, saver)
+
+
+@pytest.mark.parametrize("graph", [False, True])
+@pytest.mark.parametrize("fit", [False, True])
+async def test_token_selection_keeps_the_latest_tool_group_and_does_not_trim_saved_results(graph, fit):
+    async def lookup(call, context):
+        n = call.arguments["n"]
+        return "older" * 4 if n == 1 else n
+
+    class WindowModel(ScriptedModel):
+        def capabilities(self, model):
+            window = 75 if fit or len(self.requests) < 2 else 40
+            return ModelCapabilities(context_window=window, supports_tools=True)
+
+    model = WindowModel(call_tools(1), call_tools(2, 3), reply())
+    loop = AgentLoop(model, registry(lookup), 1)
+    repo = MemoryRepository()
+    tools = ("local__lookup",)
+
+    async def run():
+        if graph:
+            return await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, InMemorySaver())
+        return await loop.run(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=tools)
+
+    if fit:
+        assert (await run()).answer == "Answer"
+        first, second, third = model.requests
+        assert not any(message.role == "tool" for message in first.messages)
+        assert [(message.role, message.tool_call_id) for message in third.messages[-3:]] == [
+            ("assistant", None), ("tool", "call-0"), ("tool", "call-1"),
+        ]
+        assert "older" in second.messages[-1].content
+        assert all("older" not in (message.content or "") for message in third.messages)
+    else:
+        with pytest.raises(AgentLimitReached, match="TOKEN_LIMIT_EXCEEDED"):
+            await run()
+        assert len(model.requests) == 2
+    assert [result.output for result in repo.execution().state.tool_results] == ["older" * 4, 2, 3]
+
+
+@pytest.mark.parametrize("graph", [False, True])
+async def test_context_compresses_older_tool_output_and_preserves_latest_and_checkpoint(graph):
+    large = {"name": "原文", "body": "长工具结果" * 60}
+
+    async def lookup(call, context):
+        return large if call.arguments["n"] == 1 else {"name": "recent", "detail": "keep this"}
+
+    class WindowModel(ScriptedModel):
+        def capabilities(self, model):
+            return ModelCapabilities(context_window=220 if len(self.requests) >= 2 else 1000, supports_tools=True)
+
+    model = WindowModel(call_tools(1), call_tools(2), reply())
+    loop = AgentLoop(model, registry(lookup, context_output_fields=("name",)), 1)
+    repo, saver, tools = MemoryRepository(), InMemorySaver(), ("local__lookup",)
+    if graph:
+        assert (await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, saver, single_step=True)).steps == 1
+        assert (await drive_graph(loop, repo.execution(), PROMPT, LIMITS, tools, saver)).answer == "Answer"
+    else:
+        assert (await loop.step(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=tools)).steps == 1
+        assert (await loop.run(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=tools)).answer == "Answer"
+    second, third = model.requests[1:]
+    assert json.loads(second.messages[-1].content)["output"] == large
+    older, latest = (message for message in third.messages if message.role == "tool")
+    assert older.tool_call_id == latest.tool_call_id == "call-0"
+    assert json.loads(older.content) == {"output": {"name": "原文"},
+                                        "projection": {"source": "local__lookup", "status": "succeeded"}}
+    assert json.loads(latest.content) == {"output": {"name": "recent", "detail": "keep this"}}
+    assert repo.execution().state.tool_results[0].output == large
+
+
+async def test_graph_budget_stop_is_durable_and_cannot_switch_to_legacy():
+    repo, saver = MemoryRepository(), InMemorySaver()
+    model = ScriptedModel(call_tools(1))
+    async def lookup(call, context):
+        pytest.fail("A limit stop must not dispatch the tool")
+
+    loop = AgentLoop(model, registry(lookup), 1)
+    for _ in range(2):
+        with pytest.raises(AgentLimitReached) as error:
+            await repo.execution().run_agent(loop, PROMPT, limits=AgentLimits(max_steps=1),
+                                             allowed_tools=("local__lookup",), graph_saver=saver)
+        assert error.value.code == "AGENT_STEP_LIMIT"
+    assert len(model.requests) == 1
+    with pytest.raises(InvalidCheckpoint):
+        await repo.execution().run_agent(loop, PROMPT, limits=LIMITS)
+
+
+@pytest.mark.parametrize(("supported", "requested"), [(False, True), (None, True), (True, False)])
+async def test_graph_uses_one_plain_call_unless_streaming_supported_and_requested(supported, requested):
+    class PlainModel(ScriptedModel):
+        def capabilities(self, model):
+            return ModelCapabilities(context_window=self.window, supports_streaming=supported)
+
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            assert on_text is None
+            self.requests.append(request)
+            return reply("plain")
+
+    async def publish(kind, data):
+        pytest.fail("A non-streaming response must not emit partial text")
+
+    model = PlainModel()
+    loop = AgentLoop(model, ToolRegistry(), 1)
+    final = await drive_graph(loop, MemoryRepository().execution(), PROMPT, LIMITS, (), InMemorySaver(),
+                              publish=publish if requested else None)
+    assert final.answer == "plain"
+    assert len(model.requests) == 1
+
+
+async def test_stream_failure_after_first_delta_does_not_reinvoke_model():
+    class BrokenStream(ScriptedModel):
+        def capabilities(self, model):
+            return ModelCapabilities(context_window=self.window, supports_streaming=True)
+
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            self.requests.append(request)
+            assert on_text is not None
+            on_text("draft")
+            raise LLMConnectionError("stream interrupted")
+
+    async def publish(kind, data):
+        assert kind == "answer_delta"
+
+    model = BrokenStream()
+    loop = AgentLoop(model, ToolRegistry(), 1)
+    with pytest.raises(LLMConnectionError, match="stream interrupted"):
+        await drive_graph(loop, MemoryRepository().execution(), PROMPT, LIMITS, (), InMemorySaver(), publish=publish)
+    assert len(model.requests) == 1
+
+
+async def test_graph_recovery_replaces_interrupted_draft_generation():
+    seen = []
+    published = asyncio.Event()
+
+    class InterruptedModel(ScriptedModel):
+        def capabilities(self, model):
+            return ModelCapabilities(context_window=self.window, supports_tools=True, supports_streaming=True)
+
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            self.requests.append(request)
+            if len(self.requests) == 1:
+                on_text("old")
+                await published.wait()
+                raise RunLeaseLost()
+            on_text("new")
+            return reply("new")
+
+    async def publish(kind, data):
+        seen.append((kind, data))
+        published.set()
+
+    repo, saver = MemoryRepository(), InMemorySaver()
+    model = InterruptedModel()
+    loop = AgentLoop(model, ToolRegistry(), 1)
+    with pytest.raises(RunLeaseLost):
+        await drive_graph(loop, repo.execution(), PROMPT, LIMITS, (), saver, publish=publish)
+    repo.run.attempt += 1
+    final = await drive_graph(loop, repo.execution(), PROMPT, LIMITS, (), saver, publish=publish)
+    assert final.answer == "new"
+    assert [kind for kind, _ in seen] == ["answer_delta", "answer_delta", "answer_end"]
+    old, new, end = [data for _, data in seen]
+    assert old["generation"] != new["generation"] == end["generation"]
+    assert new["offset"] == 0 and new["step"] == old["step"] == 1
+
+
+async def test_step_rebuilds_context_and_scheduler_can_launch_an_isolated_child():
+    calls = []
+    collection = []
+
+    async def lookup(call, context):
+        calls.append((context.run_id, call.call_id, call.arguments["n"]))
+        return {"n": call.arguments["n"]}
+
+    async def select_context(context, prior, tool_history):
+        if not tool_history:
+            return prior
+        return PromptContext(references=(PromptReference(source_id="book-1", text="Evidence"),))
+
+    async def before_tool(context, call):
+        return {"n": call.arguments["n"] + 10}
+
+    def context_strategy(call):
+        collection.append((call.run.run_id, call.step, call.prompt.user_input, len(call.prompt.tool_messages)))
+        return agent_collection_plan(call)
+
+    # The provider reuses its call ID in another turn; the runtime IDs must remain distinct.
+    model = ScriptedModel(call_tools(1, 2), reply("Child"), call_tools(3), reply("Parent"), context_window=1500)
+    loop = AgentLoop(
+        model, registry(lookup), 1, select_context=select_context, before_tool=before_tool,
+        context_strategy=context_strategy,
+    )
+    parent, child = MemoryRepository(), MemoryRepository()
+    allowed = ("local__lookup",)
+    first = await loop.step(parent.execution(), PROMPT, limits=LIMITS, allowed_tools=allowed)
+    assert (first.status, first.steps, first.reported_tokens) == ("continue", 1, 10)
+    original_checkpoint = deepcopy(parent.run.checkpoint)
+    original_history = original_checkpoint["context"]["agent_loop"]["history"]
+    original_results = original_checkpoint["tool_results"]
+    assert len(original_history) == 3 and len(original_results) == 2
+    child_result = await child.execution().run_agent(
+        loop, PROMPT.model_copy(update={"user_input": "Child input", "context": PromptContext()}), limits=LIMITS,
+    )
+    final = await loop.run(parent.execution(), PROMPT, limits=LIMITS, allowed_tools=allowed)
+    assert (final.answer, final.steps, final.reported_tokens) == ("Parent", 3, 30)
+    assert (child_result["answer"], child_result["reported_tokens"]) == ("Child", 10)
+    assert not model.requests[1].tools
+    assert len(model.requests[1].messages) == 2
+    request = model.requests[2]
+    assert json.loads(request.messages[1].content)["references"][0]["source_id"] == "book-1"
+    assert [m.role for m in request.messages] == ["system", "user", "assistant", "tool", "tool"]
+    assert [c.arguments for c in request.messages[2].tool_calls] == [{"n": 11}, {"n": 12}]
+    assert PROMPT.context.history[0].content == "Older"
+    checkpoint = parent.run.checkpoint
+    assert checkpoint["context"]["agent_loop"]["history"][:len(original_history)] == original_history
+    assert checkpoint["tool_results"][:len(original_results)] == original_results
+    assert [n for _, _, n in calls] == [11, 12, 13]
+    assert {run_id for run_id, _, _ in calls} == {str(parent.run.id)}
+    assert len({call_id for _, call_id, _ in calls}) == 3
+    assert await loop.run(parent.execution(), PROMPT, limits=LIMITS, allowed_tools=allowed) == final
+    assert len(model.requests) == 4
+    assert collection == [
+        (str(parent.run.id), 1, PROMPT.user_input, 0),
+        (str(child.run.id), 1, "Child input", 0),
+        (str(parent.run.id), 2, PROMPT.user_input, 3),
+        (str(parent.run.id), 3, PROMPT.user_input, 5),
+    ]
+
+
+@pytest.mark.parametrize("broken", [False, True])
+async def test_required_collection_runs_before_projection_and_model_middleware(broken):
+    key = ContextKey("source")
+    order = []
+
+    async def provider(call, store):
+        order.append("collect")
+        if broken:
+            raise ContextError("required source unavailable")
+        store.put(key, call.prompt.user_input)
+
+    async def selector(context, prior, history):
+        order.append("select")
+        return prior
+
+    async def before_model(context, request):
+        order.append("request_hook")
+        assert request.messages[-1].content == PROMPT.user_input
+        return request
+
+    def strategy(call):
+        return ProviderStep("required", provider, (key,)), *agent_collection_plan(call)
+
+    model = ScriptedModel(reply())
+    loop = AgentLoop(model, ToolRegistry(), 1, context_strategy=strategy, select_context=selector,
+                     before_model=before_model)
+    if broken:
+        with pytest.raises(ContextError):
+            await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS)
+        assert order == ["collect"] and not model.requests
+    else:
+        await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS)
+        assert order == ["collect", "select", "request_hook"] and len(model.requests) == 1
+
+
+@pytest.mark.parametrize(("limit", "code"), [(None, "TOKEN_LIMIT_EXCEEDED"), (35, "AGENT_TOKEN_BUDGET")])
+async def test_final_request_budget_applies_after_model_hook(limit, code, caplog):
+    async def expand(context, request):
+        messages = (ModelMessage(role="system", content="X" * 50), *request.messages[1:])
+        return request.model_copy(update={"messages": messages})
+
+    model = ScriptedModel(context_window=40 if limit is None else 300)
+    repo = MemoryRepository()
+    loop = AgentLoop(model, ToolRegistry(), 1, before_model=expand)
+    with caplog.at_level("INFO"), pytest.raises(AgentLimitReached) as error:
+        await loop.step(repo.execution(), PROMPT, limits=AgentLimits(max_steps=2, max_total_tokens=limit))
+    assert error.value.code == code
+    assert not model.requests
+    assert repo.run.checkpoint["context"]["agent_loop"]["stop_reason"] == code
+    assert not any(record.message == "agent_model_usage_unknown" for record in caplog.records)
+
+
+async def test_context_writes_build_identical_requests_in_graph_and_loop():
+    async def lookup(call, context):
+        return call.arguments["n"]
+
+    async def prefer(run, candidates):
+        candidate = next(item for item in candidates if item.kind == "reference" and item.source_id == "optional")
+        return (ContextWrite("prefer", candidate.candidate_id),)
+
+    async def omit_after_tool(run, candidates):
+        if not any(item.kind == "tool_group" for item in candidates):
+            return ()
+        candidate = next(item for item in candidates if item.kind == "reference" and item.source_id == "optional")
+        return (ContextWrite("omit", candidate.candidate_id),)
+
+    original = PROMPT.model_copy(update={"context": PromptContext(
+        history=PROMPT.context.history, references=(
+            PromptReference(source_id="fixed", text="保留来源"),
+            PromptReference(source_id="optional", text="可选来源"),
+        ),
+    )})
+    runs = []
+    for graph in (False, True):
+        model = ScriptedModel(call_tools(1), call_tools(2, 3), reply(), context_window=1200)
+        repo = MemoryRepository()
+        loop = AgentLoop(model, registry(lookup), 1, context_writers=(prefer, omit_after_tool))
+        execution = repo.execution()
+        tools = ("local__lookup",)
+        if graph:
+            result = await drive_graph(loop, execution, original, LIMITS, tools, InMemorySaver())
+        else:
+            result = await loop.run(execution, original, limits=LIMITS, allowed_tools=tools)
+        assert result.answer == "Answer"
+        assert [result.output for result in repo.execution().state.tool_results] == [1, 2, 3]
+        runs.append(model.requests)
+
+    assert runs[0] == runs[1]
+    first, second, third = runs[0]
+    for request, expected in ((first, ["fixed", "optional"]), (second, ["fixed"]), (third, ["fixed"])):
+        question = json.loads(request.messages[2].content)
+        assert question["question"] == "Question"
+        assert [ref["source_id"] for ref in question["references"]] == expected
+    assert [(message.role, message.tool_call_id) for message in third.messages[-3:]] == [
+        ("assistant", None), ("tool", "call-0"), ("tool", "call-1"),
+    ]
+    assert [reference.source_id for reference in original.context.references] == ["fixed", "optional"]
+
+
+@pytest.mark.parametrize("target", ["missing", "required_tool_group"])
+async def test_context_writer_cannot_omit_unavailable_or_required_candidates(target):
+    async def lookup(call, context):
+        return 1
+
+    async def write(run, candidates):
+        if target == "missing":
+            return (ContextWrite("omit", "missing"),)
+        return tuple(ContextWrite("omit", item.candidate_id) for item in candidates if item.kind == "tool_group")
+
+    model = ScriptedModel(call_tools(1), reply())
+    loop = AgentLoop(model, registry(lookup), 1, context_writers=(write,))
+    with pytest.raises(ContextError, match="available optional candidates"):
+        await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+    assert len(model.requests) == int(target == "required_tool_group")
+
+
+@pytest.mark.parametrize("field", ["system", "question", "tool_result", "frozen_reference"])
+async def test_model_hook_cannot_change_protected_request_content(field):
+    async def lookup(call, context):
+        return 1
+
+    async def write(run, candidates):
+        return ()
+
+    async def change(run, request):
+        messages = request.messages
+        if field == "system":
+            messages = (messages[0].model_copy(update={"content": "Rewritten instructions"}), *messages[1:])
+        elif field == "question":
+            messages = (*messages[:-1], ModelMessage(role="user", content="Different question"))
+        elif field == "frozen_reference":
+            messages = (*messages, ModelMessage(role="user", content="Late context"))
+        elif messages[-1].role == "tool":
+            messages = (*messages[:-1], messages[-1].model_copy(update={"content": "Different result"}))
+        return request.model_copy(update={"messages": messages})
+
+    model = ScriptedModel(call_tools(1), reply())
+    loop = AgentLoop(model, registry(lookup), 1, before_model=change,
+                     context_writers=(write,) if field == "frozen_reference" else ())
+    with pytest.raises(InvalidModelRequest, match="fixed"):
+        await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+    assert len(model.requests) == int(field == "tool_result")
+
+
+@pytest.mark.parametrize(("steps", "usage", "code"), [
+    (1, ModelUsage(total_tokens=10), "AGENT_STEP_LIMIT"),
+    (2, None, "AGENT_USAGE_UNKNOWN"),
+    (2, ModelUsage(total_tokens=80), "AGENT_TOKEN_BUDGET"),
+])
+async def test_limits_stop_before_dispatch_and_survive_resume(steps, usage, code):
+    async def unexpected(call, context):
+        pytest.fail("Stopped decisions must not dispatch tools")
+
+    model = ScriptedModel(call_tools(1, usage=usage))
+    loop = AgentLoop(model, registry(unexpected), 1)
+    repo = MemoryRepository()
+    for _ in range(2):
+        with pytest.raises(AgentLimitReached) as error:
+            await loop.run(repo.execution(), PROMPT, limits=AgentLimits(max_steps=steps, max_total_tokens=70),
+                           allowed_tools=("local__lookup",))
+        assert error.value.code == code
+    assert len(model.requests) == 1
+
+
+async def test_usage_may_be_unreported_without_total_budget():
+    loop = AgentLoop(ScriptedModel(reply(usage=None)), ToolRegistry(), 1)
+    result = await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS)
+    assert (result.answer, result.reported_tokens, result.unreported_steps) == ("Answer", 0, 1)
+
+
+@pytest.mark.parametrize("failure", [LLMTimeoutError, LLMConnectionError])
+async def test_started_model_failure_records_unknown_usage_and_preserves_error(failure, caplog):
+    class InterruptedModel(ScriptedModel):
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            self.requests.append(request)
+            raise failure()
+
+    repo = MemoryRepository()
+    model = InterruptedModel()
+    loop = AgentLoop(model, ToolRegistry(), 1)
+    with caplog.at_level("INFO"), pytest.raises(failure):
+        await loop.step(repo.execution(), PROMPT, limits=AgentLimits(max_steps=2, max_total_tokens=70))
+
+    events = [record for record in caplog.records if record.message == "agent_model_usage_unknown"]
+    assert [(event.run_id, event.step, event.error_code) for event in events] == [(str(repo.run.id), 1, failure.code)]
+    assert len(model.requests) == 1 and repo.steps == []
+
+
+@pytest.mark.parametrize("rejected_step", ["agent_model_decided", "agent_tool_pending"])
+async def test_tool_never_starts_when_checkpoint_write_fails(rejected_step):
+    async def unexpected(call, context):
+        pytest.fail("Tool executed without a durable intent")
+
+    repo = MemoryRepository()
+    repo.reject_step = rejected_step
+    loop = AgentLoop(ScriptedModel(call_tools(1)), registry(unexpected), 1)
+    with pytest.raises(CheckpointWriteFailed):
+        await loop.step(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+
+
+@pytest.mark.parametrize("retry_safe", [False, True])
+async def test_pending_intent_reuses_saved_arguments_without_rerunning_policy(retry_safe):
+    attempts = []
+    policy_calls = []
+
+    async def lookup(call, context):
+        attempts.append(call)
+        if len(attempts) == 1:
+            raise ConnectionError("outcome unknown")
+        return "done"
+
+    async def before_tool(context, call):
+        policy_calls.append(call)
+        return {"n": 20}
+
+    repo = MemoryRepository()
+    loop = AgentLoop(ScriptedModel(call_tools(1), reply()), registry(lookup, retry_safe=retry_safe), 1,
+                     before_tool=before_tool)
+    with pytest.raises(ToolOutcomeUnknown):
+        await loop.step(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+    resume = repo.execution()
+    if retry_safe:
+        assert (await loop.run(resume, PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))).answer == "Answer"
+        assert len(attempts) == 2 and attempts[0].same_intent(attempts[1])
+    else:
+        with pytest.raises(ToolOutcomeUnknown):
+            await loop.run(resume, PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+        assert len(attempts) == 1
+    assert len(policy_calls) == 1
+
+
+async def test_policy_arguments_revalidated_before_persisting_intent():
+    async def invalid(context, call):
+        return {"n": "invalid"}
+
+    async def unexpected(call, context):
+        pytest.fail("Invalid tool call dispatched")
+
+    repo = MemoryRepository()
+    loop = AgentLoop(ScriptedModel(call_tools(1)), registry(unexpected), 1, before_tool=invalid)
+    with pytest.raises(ToolCallRejected):
+        await loop.run(repo.execution(), PROMPT, limits=LIMITS, allowed_tools=("local__lookup",))
+    assert repo.steps == ["agent_model_decided"]
+
+
+@pytest.mark.parametrize("error", [RunCancellationRequested, RunLeaseLost])
+async def test_stale_execution_cannot_continue_to_model(error):
+    repo = MemoryRepository()
+
+    async def invalidate(context, request):
+        repo.error = error()
+        return request
+
+    model = ScriptedModel()
+    loop = AgentLoop(model, ToolRegistry(), 1, before_model=invalidate)
+    with pytest.raises(error):
+        await loop.step(repo.execution(), PROMPT, limits=LIMITS)
+    assert not model.requests
+
+
+async def test_adapter_receives_effective_timeout_without_mutating_the_prompt():
+    timeouts = []
+
+    class RecordingModel(ScriptedModel):
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            timeouts.append(timeout_seconds)
+            return reply()
+
+    loop = AgentLoop(RecordingModel(), ToolRegistry(), 1)
+    clock = asyncio.get_running_loop().time
+    await loop.run(MemoryRepository().execution(), PROMPT, limits=LIMITS)
+    await loop.run(MemoryRepository().execution(deadline=clock() + 1), PROMPT, limits=LIMITS)
+    with pytest.raises(ExecutionTimeoutError):
+        await loop.run(MemoryRepository().execution(deadline=clock() - 1), PROMPT, limits=LIMITS)
+    assert len(timeouts) == 2
+    assert timeouts[0] == PROMPT.timeout_seconds == 2
+    assert 0 < timeouts[1] <= 1
+
+
+async def test_active_model_cancellation_and_deadlines_propagate():
+    started = asyncio.Event()
+    released = asyncio.Event()
+
+    class BlockingModel(ScriptedModel):
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                released.set()
+
+    loop = AgentLoop(BlockingModel(), ToolRegistry(), 1)
+    repo = MemoryRepository()
+    task = asyncio.create_task(loop.run(repo.execution(), PROMPT, limits=LIMITS))
+    await asyncio.wait_for(started.wait(), 1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert released.is_set()
+    with pytest.raises(ExecutionTimeoutError):
+        await loop.run(repo.execution(deadline=asyncio.get_running_loop().time() + 0.02), PROMPT, limits=LIMITS)
+    with pytest.raises(LLMTimeoutError):
+        await loop.run(repo.execution(), PROMPT.model_copy(update={"timeout_seconds": 0.02}), limits=LIMITS)
+    assert repo.steps == []
+
+
+def agent_attempt(repo, loop, engine, *, limits=LIMITS, allowed_tools=(), timeout=2):
+    async def execute(run, execution):
+        return await execution.run_agent(loop, PROMPT, limits=limits, allowed_tools=allowed_tools)
+
+    return RunAttemptExecutor(repo, RunRunner(engine=engine), execute, timeout_seconds=timeout,
+                              cancel_poll_seconds=0.01, lease=timedelta(seconds=5))
+
+
+@pytest.mark.parametrize("budget", [None, 110])
+async def test_middleware_composes_second_round_request_and_rechecks_final_budget(budget):
+    order = []
+    observations = []
+    tool_events = []
+    ended = []
+
+    async def inject(step, request):
+        order.append(("inject", step.step))
+        if step.step == 1:
+            return request
+        user = ModelMessage(role="user", content=json.dumps({"source_id": "book-42", "text": "Evidence"}))
+        return request.model_copy(update={"messages": (*request.messages, user)})
+
+    async def select_output(step, request):
+        order.append(("reserve", step.step))
+        if step.step == 2:
+            assert json.loads(request.messages[-1].content)["source_id"] == "book-42"
+            return request.model_copy(update={"max_output_tokens": 30})
+        return request
+
+    async def add(tool, call):
+        return {"n": call.arguments["n"] + 1}
+
+    async def double(tool, call):
+        return {"n": call.arguments["n"] * 2}
+
+    async def lookup(call, context):
+        return {"n": call.arguments["n"]}
+
+    def mutate(event):
+        if event.result and event.result.message.tool_calls:
+            event.result.message.tool_calls[0].arguments["n"] = 999
+        order.append(("after-inner", event.context.step))
+
+    def capture(event):
+        observations.append(event)
+        order.append(("after-outer", event.context.step))
+
+    def mutate_run(event):
+        if event.result:
+            event.result["answer"] = "Changed observer copy"
+
+    engine = MiddlewareEngine(before_model=(inject, select_output), before_tool=(add, double),
+                              after_model=(capture, mutate), after_tool=(tool_events.append,),
+                              run_finished=(ended.append, mutate_run))
+    model = ScriptedModel(call_tools(1), reply(), context_window=500)
+    repo = MemoryRepository()
+    loop = AgentLoop(model, registry(lookup), 1)
+    await agent_attempt(
+        repo, loop, engine, limits=AgentLimits(max_steps=3, max_total_tokens=budget),
+        allowed_tools=("local__lookup",),
+    ).run(repo.run, parent_run_id="parent")
+    assert order == [(name, step) for step in (1, 2) for name in ("inject", "reserve", "after-inner", "after-outer")]
+    assert observations[0].result.message.tool_calls[0].arguments == {"n": 1}
+    assert tool_events[0].result.output == {"n": 4}
+    invocation = tool_events[0].context
+    assert invocation.call_id == tool_events[0].result.call.call_id
+    assert invocation.provider_call_id == "call-0"
+    assert invocation.step.run == ended[0].context
+    assert (ended[0].context.run_id, ended[0].context.parent_run_id, ended[0].context.attempt) == (
+        str(repo.run.id), "parent", 1,
+    )
+    assert len(ended) == len(repo.finishes) == 1
+    if budget is None:
+        assert len(model.requests) == 2
+        assert json.loads(model.requests[1].messages[-1].content)["source_id"] == "book-42"
+        assert model.requests[1].max_output_tokens == 30
+        assert observations[1].result.usage.total_tokens is None
+        assert (ended[0].usage.reported_tokens, ended[0].outcome) == (20, "completed")
+        assert repo.finishes[0][1]["answer"] == ended[0].result["answer"] == "Answer"
+    else:
+        assert len(model.requests) == 1
+        assert observations[1].error.code == "AGENT_TOKEN_BUDGET"
+        assert (ended[0].usage.reported_tokens, ended[0].outcome) == (10, "failed")
+
+
+@pytest.mark.parametrize(("mode", "code", "outcome"), [
+    ("reject", "MIDDLEWARE_REJECTED", "rejected"),
+    ("invalid", "TOOL_SCHEMA_VIOLATION", "failed"),
+    ("exception", "RUN_EXECUTION_FAILED", "failed"),
+])
+async def test_tool_middleware_failure_observed_before_intent(mode, code, outcome, caplog):
+    async def policy(invocation, call):
+        if mode == "reject":
+            raise MiddlewareRejected("blocked")
+        if mode == "exception":
+            raise RuntimeError("policy failed")
+        return {"n": "invalid"}
+
+    async def forbidden(call, context):
+        pytest.fail("Rejected tool was dispatched")
+
+    def broken(event):
+        raise RuntimeError("observer failed")
+
+    after = []
+    ended = []
+    engine = MiddlewareEngine(before_tool=(policy,), after_tool=(after.append, broken),
+                              run_finished=(ended.append, broken))
+    loop = AgentLoop(ScriptedModel(call_tools(1)), registry(forbidden), 1)
+    repo = MemoryRepository()
+    await agent_attempt(repo, loop, engine, allowed_tools=("local__lookup",)).run(repo.run)
+    assert repo.steps == ["agent_model_decided"]
+    assert repo.finishes == [(RunStatus.FAILED, None, code)]
+    assert (ended[0].outcome, ended[0].error.code) == (outcome, code)
+    assert len(after) == 1 and after[0].context.provider_call_id == "call-0"
+    assert after[0].error.kind == ended[0].error.kind
+    assert caplog.text.count("Middleware observer failed") == 2
+
+
+@pytest.mark.parametrize("mode", ["cancel_task", "cancel_run", "lease_lost", "timeout"])
+async def test_tool_interruption_observes_call_and_attempt(mode):
+    started = asyncio.Event()
+    released = asyncio.Event()
+    after = []
+    ended = []
+
+    async def lookup(call, context):
+        started.set()
+        try:
+            await asyncio.Future()
+        finally:
+            released.set()
+
+    engine = MiddlewareEngine(after_tool=(after.append,), run_finished=(ended.append,))
+    repo = MemoryRepository()
+    loop = AgentLoop(ScriptedModel(call_tools(1)), registry(lookup), 2)
+    executor = agent_attempt(repo, loop, engine, allowed_tools=("local__lookup",),
+                             timeout=0.1 if mode == "timeout" else 2)
+    task = asyncio.create_task(executor.run(repo.run))
+    await asyncio.wait_for(started.wait(), 1)
+    if mode == "cancel_task":
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    elif mode == "lease_lost":
+        repo.error = RunLeaseLost()
+        with pytest.raises(RunLeaseLost):
+            await task
+    else:
+        if mode == "cancel_run":
+            repo.error = RunCancellationRequested()
+        await task
+    outcome = {"cancel_task": "cancelled", "cancel_run": "cancelled", "lease_lost": "lease_lost", "timeout": "timed_out"}
+    assert released.is_set()
+    assert len(after) == len(ended) == 1
+    assert after[0].error.kind == "CancelledError"
+    assert after[0].context.call_id == repo.run.checkpoint["pending_tool"]["call_id"]
+    assert ended[0].outcome == outcome[mode]
+    assert len(repo.finishes) == (mode in {"cancel_run", "timeout"})
+
+
+async def test_child_model_failure_preserves_error_and_parent_attempt_result():
+    class RateLimitedModel(ScriptedModel):
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            raise LLMRateLimitError()
+
+    def broken(event):
+        raise RuntimeError("observer failed")
+
+    model_events = []
+    ended = []
+    engine = MiddlewareEngine(after_model=(model_events.append, broken), run_finished=(ended.append,))
+    parent, child = MemoryRepository(), MemoryRepository()
+    child_loop = AgentLoop(RateLimitedModel(), ToolRegistry(), 1)
+    child_attempt = agent_attempt(child, child_loop, engine)
+
+    async def execute_parent(run, execution):
+        await child_attempt.run(child.run, parent_run_id=execution.context.run_id)
+        return {"answer": "Parent fallback"}
+
+    await RunAttemptExecutor(parent, RunRunner(engine=engine), execute_parent, timeout_seconds=2,
+                             cancel_poll_seconds=0.01, lease=timedelta(seconds=5)).run(parent.run)
+    child_event, parent_event = ended
+    assert child_event.error.code == child.finishes[0][2] == model_events[0].error.code == "LLM_RATE_LIMITED"
+    assert child_event.context == model_events[0].context.run
+    assert child_event.context.run_id == str(child.run.id)
+    assert child_event.context.parent_run_id == parent_event.context.run_id == str(parent.run.id)
+    assert parent_event.context.parent_run_id is None
+    assert parent_event.result == {"answer": "Parent fallback"}

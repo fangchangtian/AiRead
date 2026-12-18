@@ -1,0 +1,155 @@
+{
+  "checkpoint": {
+    "book_id": "baseline-book",
+    "session_id": "00000000-0000-0000-0000-00000000000b",
+    "state": {
+      "turns": [
+        {
+          "answer": "反复温习所学 [C1]",
+          "citation_check": {
+            "citations": [
+              {
+                "book_id": "baseline-book",
+                "char_end": 15,
+                "char_start": 10,
+                "citation_id": "C1",
+                "heading_path": [
+                  "学而"
+                ],
+                "index_version": [
+                  "2026-12-04T00:00:00Z",
+                  "baseline-job"
+                ],
+                "ord": 7,
+                "page_end": 2,
+                "page_start": 2,
+                "text": "学而时习之"
+              }
+            ],
+            "unknown_numbers": []
+          },
+          "evidence_count": 1,
+          "question": "如何理解时习？",
+          "status": "completed",
+          "turn_id": "00000000-0000-0000-0000-00000000000c"
+        }
+      ],
+      "version": 1
+    },
+    "thread_id": "reading:00000000-0000-0000-0000-00000000000b"
+  },
+  "examples": {
+    "create_session_qa_disabled": {
+      "body": {
+        "code": "OK",
+        "data": {
+          "book_id": "baseline-book",
+          "created_at": "2026-12-04T00:00:00Z",
+          "session_id": "00000000-0000-0000-0000-00000000000b"
+        },
+        "message": "success",
+        "request_id": "req-baseline"
+      },
+      "http_status": 201
+    },
+    "inaccessible_session": {
+      "body": {
+        "code": "READING_SESSION_NOT_FOUND",
+        "data": null,
+        "message": "阅读会话不存在或无权访问",
+        "request_id": "req-baseline"
+      },
+      "http_status": 404
+    },
+    "invalid_question": {
+      "body": {
+        "code": "INVALID_ARGUMENT",
+        "data": null,
+        "message": "question：Value error, query must contain letters or digits and be at most 256 characters",
+        "request_id": "req-baseline"
+      },
+      "http_status": 422
+    },
+    "missing_identity": {
+      "body": {
+        "code": "UNAUTHORIZED",
+        "data": null,
+        "message": "缺少身份信息：认证模块上线前，请用请求头 X-User-Id 指定开发用户",
+        "request_id": "req-baseline"
+      },
+      "http_status": 401
+    },
+    "read_history_after_reingest": {
+      "body": {
+        "code": "OK",
+        "data": [
+          {
+            "answer": "反复温习所学 [C1]",
+            "citations": [
+              {
+                "book_id": "baseline-book",
+                "char_end": 15,
+                "char_start": 10,
+                "citation_id": "C1",
+                "heading_path": [
+                  "学而"
+                ],
+                "location": "stale",
+                "ord": 7,
+                "page_end": 2,
+                "page_start": 2,
+                "text": "学而时习之"
+              }
+            ],
+            "question": "如何理解时习？",
+            "status": "answered",
+            "turn_id": "00000000-0000-0000-0000-00000000000c"
+          }
+        ],
+        "message": "success",
+        "request_id": "req-baseline"
+      },
+      "http_status": 200
+    },
+    "submit_turn_qa_disabled": {
+      "body": {
+        "code": "READING_QA_DISABLED",
+        "data": null,
+        "message": "阅读问答暂未启用",
+        "request_id": "req-baseline"
+      },
+      "http_status": 503
+    },
+    "submit_turn_qa_enabled": {
+      "body": {
+        "code": "OK",
+        "data": {
+          "answer": "反复温习所学 [C1]",
+          "citations": [
+            {
+              "book_id": "baseline-book",
+              "char_end": 15,
+              "char_start": 10,
+              "citation_id": "C1",
+              "heading_path": [
+                "学而"
+              ],
+              "location": "page",
+              "ord": 7,
+              "page_end": 2,
+              "page_start": 2,
+              "text": "学而时习之"
+            }
+          ],
+          "question": "如何理解时习？",
+          "status": "answered",
+          "turn_id": "00000000-0000-0000-0000-00000000000c"
+        },
+        "message": "success",
+        "request_id": "req-baseline"
+      },
+      "http_status": 200
+    }
+  },
+  "fixture": "synthetic data, real HTTP handlers and checkpoint schema"
+}

@@ -1,0 +1,1473 @@
+{
+  "run_date": "2026-12-04",
+  "scope": "local keyword retrieval only",
+  "case_set_sha256": "96cf3505bc2cec7ad4c97320660a796a4971acf26d862331b81176662219fd72",
+  "versions": {
+    "通论": [
+      "2026-12-02 03:50:29.108188+00:00",
+      "job_01M8TDYB9BH2X10SEVY0BEVS8P"
+    ],
+    "韩昌黎文集": [
+      "2026-12-02 03:13:55.022036+00:00",
+      "job_01M8RXT449KVBKSS3MEYBS4QW5"
+    ]
+  },
+  "postgres": "18.3",
+  "keyword_backend": "pg_trgm",
+  "recall_k": 20,
+  "hit_mrr_k": 5,
+  "repeat": 3,
+  "concurrency": 1,
+  "summary": [
+    {
+      "group": "all",
+      "variants": {
+        "keyword": {
+          "n": 60,
+          "scored": 54,
+          "p50_ms": 9.365,
+          "p95_ms": 15.856,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.611,
+          "mrr": 0.546
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "development",
+      "variants": {
+        "keyword": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 9.821,
+          "p95_ms": 14.452,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.667,
+          "mrr": 0.611
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "holdout",
+      "variants": {
+        "keyword": {
+          "n": 30,
+          "scored": 27,
+          "p50_ms": 9.193,
+          "p95_ms": 16.779,
+          "degraded": 0,
+          "recall": 0.667,
+          "hit": 0.556,
+          "mrr": 0.481
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "quote",
+      "variants": {
+        "keyword": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 10.28,
+          "p95_ms": 18.094,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "term",
+      "variants": {
+        "keyword": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 7.194,
+          "p95_ms": 11.744,
+          "degraded": 0,
+          "recall": 1.0,
+          "hit": 0.833,
+          "mrr": 0.639
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "semantic",
+      "variants": {
+        "keyword": {
+          "n": 18,
+          "scored": 18,
+          "p50_ms": 11.641,
+          "p95_ms": 18.804,
+          "degraded": 0,
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_applied": 0
+    },
+    {
+      "group": "no_evidence",
+      "variants": {
+        "keyword": {
+          "n": 6,
+          "scored": 0,
+          "p50_ms": 4.877,
+          "p95_ms": 9.459,
+          "degraded": 0,
+          "with_candidates": 0
+        }
+      },
+      "rerank_applied": 0
+    }
+  ],
+  "samples": [
+    {
+      "case_id": "h01",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 9.069,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            22
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h02",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 8.135,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            24
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h03",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 7.644,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            18
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h04",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 10.709,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            13,
+            15,
+            16,
+            17,
+            20,
+            22,
+            23,
+            24,
+            25,
+            30,
+            31,
+            34,
+            36,
+            42,
+            43,
+            53,
+            99,
+            174,
+            212,
+            216
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h05",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 7.948,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            17,
+            19,
+            24,
+            25,
+            28,
+            29,
+            40,
+            53,
+            95,
+            103,
+            104,
+            119,
+            174,
+            212,
+            213,
+            226,
+            227,
+            232,
+            237,
+            286
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h06",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 6.247,
+          "degraded": false,
+          "returned": 3,
+          "orders": [
+            25,
+            467,
+            495
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 11.641,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 14.452,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 11.461,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 4.877,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 7.878,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            13
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 6.874,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            20
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 10.424,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            15
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 6.79,
+          "degraded": false,
+          "returned": 15,
+          "orders": [
+            13,
+            15,
+            18,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            34,
+            35,
+            37,
+            41,
+            42
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 5.753,
+          "degraded": false,
+          "returned": 16,
+          "orders": [
+            10,
+            13,
+            14,
+            16,
+            18,
+            21,
+            28,
+            34,
+            35,
+            37,
+            38,
+            40,
+            41,
+            212,
+            213,
+            738
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 5.032,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            10,
+            12,
+            14,
+            15,
+            16,
+            17,
+            20,
+            21,
+            22,
+            23,
+            24,
+            27,
+            29,
+            31,
+            33,
+            34,
+            37,
+            39,
+            212,
+            339
+          ],
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 8.686,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 10.004,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 15.665,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 5.133,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h01",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 10.42,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            22
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h02",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 11.235,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            24
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h03",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 18.094,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            18
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h04",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 11.194,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            13,
+            15,
+            16,
+            17,
+            20,
+            22,
+            23,
+            24,
+            25,
+            30,
+            31,
+            34,
+            36,
+            42,
+            43,
+            53,
+            99,
+            174,
+            212,
+            216
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h05",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 8.357,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            17,
+            19,
+            24,
+            25,
+            28,
+            29,
+            40,
+            53,
+            95,
+            103,
+            104,
+            119,
+            174,
+            212,
+            213,
+            226,
+            227,
+            232,
+            237,
+            286
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h06",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 8.055,
+          "degraded": false,
+          "returned": 3,
+          "orders": [
+            25,
+            467,
+            495
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 12.87,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 11.752,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 11.87,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 3.686,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 9.193,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            13
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 7.778,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            20
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 10.28,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            15
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 4.725,
+          "degraded": false,
+          "returned": 15,
+          "orders": [
+            13,
+            15,
+            18,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            34,
+            35,
+            37,
+            41,
+            42
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 5.124,
+          "degraded": false,
+          "returned": 16,
+          "orders": [
+            10,
+            13,
+            14,
+            16,
+            18,
+            21,
+            28,
+            34,
+            35,
+            37,
+            38,
+            40,
+            41,
+            212,
+            213,
+            738
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 4.619,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            10,
+            12,
+            14,
+            15,
+            16,
+            17,
+            20,
+            21,
+            22,
+            23,
+            24,
+            27,
+            29,
+            31,
+            33,
+            34,
+            37,
+            39,
+            212,
+            339
+          ],
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 9.577,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 8.903,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 9.365,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 3.532,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h01",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 9.266,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            22
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h02",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 11.375,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            24
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h03",
+      "split": "development",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 11.618,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            18
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h04",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 6.558,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            13,
+            15,
+            16,
+            17,
+            20,
+            22,
+            23,
+            24,
+            25,
+            30,
+            31,
+            34,
+            36,
+            42,
+            43,
+            53,
+            99,
+            174,
+            212,
+            216
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.5
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h05",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 7.194,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            17,
+            19,
+            24,
+            25,
+            28,
+            29,
+            40,
+            53,
+            95,
+            103,
+            104,
+            119,
+            174,
+            212,
+            213,
+            226,
+            227,
+            232,
+            237,
+            286
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h06",
+      "split": "development",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 7.488,
+          "degraded": false,
+          "returned": 3,
+          "orders": [
+            25,
+            467,
+            495
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h07",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 12.128,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h08",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 9.821,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h09",
+      "split": "development",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 11.316,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "h10",
+      "split": "development",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 6.883,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t01",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 10.808,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            13
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t02",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 13.008,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            20
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t03",
+      "split": "holdout",
+      "kind": "quote",
+      "variants": {
+        "keyword": {
+          "ms": 12.969,
+          "degraded": false,
+          "returned": 1,
+          "orders": [
+            15
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t04",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 8.954,
+          "degraded": false,
+          "returned": 15,
+          "orders": [
+            13,
+            15,
+            18,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            34,
+            35,
+            37,
+            41,
+            42
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 1.0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t05",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 11.744,
+          "degraded": false,
+          "returned": 16,
+          "orders": [
+            10,
+            13,
+            14,
+            16,
+            18,
+            21,
+            28,
+            34,
+            35,
+            37,
+            38,
+            40,
+            41,
+            212,
+            213,
+            738
+          ],
+          "recall": 1.0,
+          "hit": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t06",
+      "split": "holdout",
+      "kind": "term",
+      "variants": {
+        "keyword": {
+          "ms": 10.995,
+          "degraded": false,
+          "returned": 20,
+          "orders": [
+            10,
+            12,
+            14,
+            15,
+            16,
+            17,
+            20,
+            21,
+            22,
+            23,
+            24,
+            27,
+            29,
+            31,
+            33,
+            34,
+            37,
+            39,
+            212,
+            339
+          ],
+          "recall": 1.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t07",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 16.779,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t08",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 15.856,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t09",
+      "split": "holdout",
+      "kind": "semantic",
+      "variants": {
+        "keyword": {
+          "ms": 18.804,
+          "degraded": false,
+          "returned": 0,
+          "orders": [],
+          "recall": 0.0,
+          "hit": 0,
+          "mrr": 0
+        }
+      },
+      "rerank_status": "disabled"
+    },
+    {
+      "case_id": "t10",
+      "split": "holdout",
+      "kind": "no_evidence",
+      "variants": {
+        "keyword": {
+          "ms": 9.459,
+          "degraded": false,
+          "returned": 0,
+          "orders": []
+        }
+      },
+      "rerank_status": "disabled"
+    }
+  ]
+}

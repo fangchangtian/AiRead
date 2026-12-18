@@ -1,0 +1,16 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  color: #192638;
+  background: #f2f5f9;
+  font-synthesis: none;
+  --sidebar: #f2f5f9;
+  --surface: #fff;
+  --ink: #192638;
+  --muted: #566477;
+  --line: #e0e6ee;
+  --accent: #2855a0;
+  --accent-hover: #214682;
+  --soft: #e8f0fc;
+  --danger: #873c37;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", SimSun, serif;
+}

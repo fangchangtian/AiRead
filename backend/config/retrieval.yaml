@@ -1,0 +1,9 @@
+balanced:
+  vector_k: 20
+  keyword_k: 20
+  rrf_k: 60
+  rerank_candidates: 20
+  final_k: 5
+  keyword_timeout_seconds: 2.0
+  recall_timeout_seconds: 3.0
+  rerank_budget_seconds: 2.0

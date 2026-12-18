@@ -1,4 +1,4 @@
-from app.infra.database.database import (
+from app.infra.database.session import (
     AsyncSessionFactory,
     DATABASE_URL,
     check_database,
@@ -6,6 +6,7 @@ from app.infra.database.database import (
     engine,
     get_session,
 )
+
 
 __all__ = [
     "AsyncSessionFactory",

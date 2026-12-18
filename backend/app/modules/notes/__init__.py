@@ -1,0 +1,1 @@
+"""Book-scoped reader notes."""

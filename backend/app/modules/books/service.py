@@ -394,7 +394,7 @@ A：能，但约定上不要。它表示“内部实现细节”，以后可能�
 
 - 本文件负责“事务边界”：它自己 commit / rollback。路由层不要再套一层事务，
   否则会变成“事务里再开事务”，容易出错。
-- 本文件不直接依赖任何云厂商 SDK；对象存储和队列由 prots.py 定义接口，
+- 本文件不直接依赖任何云厂商 SDK；对象存储和队列由 ports.py 定义接口，
   infra 层注入具体实现。
 - 测试时可以把 repository、storage、queue 换成内存假实现，所以本文件可以
   在没有数据库、没有云服务的机器上跑单元测试。
@@ -409,10 +409,13 @@ A：能，但约定上不要。它表示“内部实现细节”，以后可能�
 # 让类型注解“先存文字、后计算”，具体见上方语法小课堂第 1 条。
 from __future__ import annotations
 
+import asyncio
+
 # ---- Python 标准库：语言自带的工具 ----
 import hashlib          # 算 sha256 文件指纹
 import re               # 正则表达式，检查/替换字符串
-from collections.abc import AsyncIterator, Callable
+from base64 import urlsafe_b64encode
+from collections.abc import AsyncIterator, Callable, Sequence
                         # AsyncIterator：异步迭代器，给 @asynccontextmanager 用
                         # Callable：表示“一个函数”
 from contextlib import asynccontextmanager
@@ -433,8 +436,8 @@ from structlog import get_logger
                         # 结构化日志，输出带字段的日志
 
 # ---- 本项目其他模块 ----
-from app.common.ids import new_prefixed_id
-                        # 生成 book_xxx / job_xxx 这种带前缀的 ID
+from app.core.ids import new_prefixed_id
+                        # 生成 job_xxx 这种带前缀的 ID
 from app.modules.books import constants
 # 枚举和状态集合：把“draft / parsing / ready”这类字符串集中管理，
 # 避免代码里到处散落魔法字符串。
@@ -466,16 +469,18 @@ from app.modules.books.exceptions import (
     InvalidFileType,
     InvalidState,
     JobNotFound,
+    ParsedTextNotFound,
     UploadIntegrityFailed,
 )
 
+from app.infra.storage.local_text import write_text_atomically
 # ORM 模型：一个 Python 类对应数据库里的一张表。
 # Book 对应 books 表，BookJob 对应 book_jobs 表。
 from app.modules.books.models import Book, BookJob
 
 # 端口（Protocol）：只声明“需要什么能力”，不关心具体是哪家云。
 # ObjectStorage 负责存文件，IngestQueue 负责把任务投递给后台 worker。
-from app.modules.books.prots import (
+from app.modules.books.ports import (
     IngestQueue,
     ObjectInfo,      # 对象存储里文件的真实大小和 sha256
     ObjectStorage,
@@ -483,17 +488,27 @@ from app.modules.books.prots import (
 )
 
 # 仓库管理员：只负责数据库的增删改查，不负责业务规则。
-from app.modules.books.repository import BookJobRepository, BookRepository
+from app.modules.books.repository import (
+    BookChunkRepository,
+    BookJobRepository,
+    BookParsedTextRepository,
+    BookRepository,
+)
+from ai_read_harness.rag.chunking.models import Chunk
 
 # DTO（数据传输对象）：只负责“返回给客户端长什么样”。
 # 注意：这里的 Book 和 models.Book 同名，所以 models 的 Book 在上面，
 # 这里的 Book 下面用 as BookSchema 起个别名，避免打架。
 from app.modules.books.schemas import (
     Book as BookSchema,
+    BookDocumentPage,
+    BookPage,
     BookStatusView,
+    CreateBookBody,
     CreateBookData,
     CreateBookRequest,
     DirectUploadData,
+    DocumentChunk,
     IngestData,
     IngestRequest,
     Job,
@@ -502,6 +517,7 @@ from app.modules.books.schemas import (
     UploadCompleteData,
     UploadCompleteRequest,
     UploadTicket,
+    document_revision,
 )
 
 # __name__ 是当前模块的名字（例如 app.modules.books.service）。
@@ -515,10 +531,13 @@ T = TypeVar("T")
 # 三条正则表达式：提前把“格式规则”编译好，后面反复使用。
 # 正则不用怕，这里只做三件事：
 # 1) sha256：必须是 64 个 0-9 / a-f 的字符；
-# 2) book_id：只能字母数字开头，后面允许下划线、点、短横线，总长 1~32；
+# 2) book_id：兼容旧 ID 和带用户前缀的编号；
 # 3) error code：大写字母开头，后面允许大写字母、数字、下划线，总长 1~64。
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_BOOK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$")
+_BOOK_ID_RE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}|"
+    r"(?:[A-Za-z0-9_.-]{1,64}|~[A-Za-z0-9_-]{1,342})_[0-9]{3,19}"
+)
 _ERROR_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 
 
@@ -539,6 +558,35 @@ class CommandResult(Generic[T]):
 
     data: T
     status_code: int
+
+
+@dataclass(frozen=True, slots=True)
+class JobContext:
+    """worker 处理一个任务所需的只读上下文。
+
+    为什么单独一个类？
+    队列消息里只有 `job_id`，worker 需要拿它反查“原文件在哪、怎么解析、
+    是续跑还是重建”。这些信息分散在 book_jobs 和 books 两张表里，
+    让 worker 自己查库会把表结构耦合进 worker；统一由 service 提供。
+
+    字段说明：
+    - job_id / book_id：任务与书本主键；
+    - user_id：日志与后续配额统计用；
+    - job_type：ingest / reingest / purge，worker 用来分流；
+    - mode：resume / full，决定是否清空旧切片；
+    - storage_path：对象存储里的 key，worker 用它读原文件；
+    - file_name / file_mime：交给解析器判断格式。
+    """
+
+    job_id: str
+    book_id: str
+    user_id: str
+    job_type: str
+    mode: str
+    storage_path: str
+    file_name: str
+    file_mime: str
+    skill_config: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -596,6 +644,7 @@ class BookService:
         queue: IngestQueue,
         books: BookRepository | None = None,
         jobs: BookJobRepository | None = None,
+        chunks: BookChunkRepository | None = None,
         now: Callable[[], datetime] = _utc_now,
         new_id: Callable[[str], str] = new_prefixed_id,
     ) -> None:
@@ -618,7 +667,7 @@ class BookService:
             测试时可以固定时间，这样结果可重复，不会因为运行时间不同而变。
 
         new_id：
-            一个“生成 ID”的函数。默认是 new_prefixed_id。
+            生成任务 ID 的函数，默认是 new_prefixed_id。
             测试时可以传顺序号，方便断言。
 
         星号 `*` 的作用：
@@ -628,6 +677,8 @@ class BookService:
         # self.xxx 表示“把工具存到当前对象身上”，后面每个方法都能用。
         # 前面的下划线表示“这是内部工具，不鼓励外部直接访问”。
         self._session = session
+        self._chunks = chunks if chunks is not None else BookChunkRepository(session)
+        self._parsed_texts = BookParsedTextRepository(session)
         self._storage = storage
         self._queue = queue
 
@@ -648,7 +699,7 @@ class BookService:
     async def create_book(
         self,
         user_id: str,
-        payload: CreateBookRequest,
+        payload: CreateBookBody,
     ) -> CommandResult[CreateBookData]:
         """创建书目，并给客户端一张预签名上传链接。
 
@@ -668,10 +719,10 @@ class BookService:
         1. 检查 user_id 是否为空；
         2. 清洗并校验文件声明（文件名 / 大小 / sha256 / 类型）；
         3. 决定书名（没传就用文件名去扩展名）；
-        4. 决定 book_id（客户端没传就生成一个）；
-        5. 如果客户端指定了 book_id，先看数据库里有没有；
+        4. 如果直接调用方指定了 book_id，先查找对应记录；
+        5. 处理指定 ID 的幂等重试；
         6. 查同用户下有没有相同 sha256 的 ready 书，有就秒传；
-        7. 检查书架配额（默认 200 本）；
+        7. 检查书架配额（默认 200 本），需要时分配书籍编号；
         8. 生成对象存储路径，申请预签名上传链接；
         9. 数据库插入 draft 记录；
         10. 返回结果。
@@ -689,19 +740,10 @@ class BookService:
         self._validate_mapping(payload.skill_config, "skill_config")
         self._validate_mapping(payload.metadata, "metadata")
 
-        # 第 4 步：客户端可以预生成 book_id（方便弱网重试），也可以不传。
-        # 这里用 `is not None` 而不是 `or`，因为空字符串也应该被拒绝，
-        # 而不是被悄悄替换成一个新 ID。
-        book_id = (
-            payload.book_id
-            if payload.book_id is not None
-            else self._new_id("book")
-        )
-        self._validate_book_id(book_id)
-
-        # 第 5 步：如果客户端指定了 book_id，先查数据库。
-        # 这个分支处理“弱网重试”：同一个请求发了两次，第二次不应该再建一本书。
-        if payload.book_id is not None:
+        # 兼容直接调用 service 并指定 ID 的幂等重试。
+        book_id = payload.book_id if isinstance(payload, CreateBookRequest) else None
+        if book_id is not None:
+            self._validate_book_id(book_id)
             existing = await self._books.get(book_id)
             if existing is not None:
                 # 用事务包起来，是因为 _reuse_book_id 可能会补写 storage_path。
@@ -735,6 +777,8 @@ class BookService:
 
         # 第 7 步：检查书架数量。默认每个用户最多 200 本。
         await self._ensure_quota(user_id)
+        if book_id is None:
+            book_id = await self._allocate_book_id(user_id)
 
         # 第 8 步：生成对象存储里的“文件路径”（key）。
         # 这个 key 不是本地路径，而是云仓库里的路径，例如：
@@ -780,7 +824,7 @@ class BookService:
             # 返回新书表示创建成功；返回 None 表示 id 已经被别人抢先创建。
             created = await self._books.create_if_absent(book)
             if created is None:
-                # 生成 ID 撞车（概率极低）或两个请求同时创建：按已有书本处理。
+                # 指定同一个 ID 的并发创建请求按已有书本处理。
                 existing = await self._books.get(book_id)
                 if existing is None:
                     raise InvalidState("创建书本冲突，请重试")
@@ -876,17 +920,12 @@ class BookService:
         self._validate_mapping(skill_config, "skill_config")
         self._validate_mapping(metadata, "metadata")
 
-        # 决定 book_id：客户端可以指定，也可以让服务端生成。
-        target_id = (
-            book_id if book_id is not None else self._new_id("book")
-        )
-        self._validate_book_id(target_id)
-
-        # 如果客户端指定了 book_id，先看数据库里有没有。
+        # 兼容直接调用 service 时指定 book_id 的情况。
         # 注意：这里只检查“能不能复用”，真正的复用动作在文件上传之后。
         existing_for_id: Book | None = None
         if book_id is not None:
-            existing_for_id = await self._books.get(target_id)
+            self._validate_book_id(book_id)
+            existing_for_id = await self._books.get(book_id)
             if existing_for_id is not None:
                 self._assert_direct_reusable(
                     existing=existing_for_id,
@@ -915,6 +954,8 @@ class BookService:
         # 复用已存在的 book_id 不新增书架条目，不应被配额挡住。
         if existing_for_id is None:
             await self._ensure_quota(user_id)
+
+        target_id = book_id if book_id is not None else await self._allocate_book_id(user_id)
 
         # 生成对象存储路径，并真正把文件存进对象存储。
         # 注意：这一步在数据库事务之外。因为上传可能慢，不应该一直占着数据库。
@@ -1281,6 +1322,33 @@ class BookService:
     # 查询
     # ------------------------------------------------------------------ #
 
+    async def list_books(self, user_id: str, *, offset: int, limit: int) -> BookPage:
+        rows = await self._books.list_page(
+            self._require_user(user_id), offset=offset, limit=limit + 1, exclude_hidden=True,
+        )
+        return BookPage(
+            items=[BookSchema.from_entity(book) for book in rows[:limit]],
+            next_offset=offset + limit if len(rows) > limit else None,
+        )
+
+    async def read_document(
+        self, user_id: str, book_id: str, *, start: int, limit: int
+    ) -> BookDocumentPage:
+        user_id = self._require_user(user_id)
+        book = await self.require_ready(user_id, book_id)
+        version = await self._books.get_ready_index_version(book.id, user_id)
+        if version is None:
+            raise BookNotReady()
+        rows = await self._chunks.read_document_page(book.id, start=start, limit=limit + 1)
+        if version != await self._books.get_ready_index_version(book.id, user_id):
+            raise BookNotReady("原文索引正在更新，请重新打开")
+        return BookDocumentPage(
+            book_id=book.id,
+            document_revision=document_revision(version),
+            chunks=[DocumentChunk.model_validate(row, from_attributes=True) for row in rows[:limit]],
+            next_start=rows[limit].ord if len(rows) > limit else None,
+        )
+
     async def get_book(self, user_id: str, book_id: str) -> BookSchema:
         """查一本书的详情（GET /v1/books/{id}）。
 
@@ -1296,6 +1364,15 @@ class BookService:
 
         # 数据库对象 → 给客户端看的 DTO。
         return BookSchema.from_entity(book)
+
+    async def get_parsed_text(self, user_id: str, book_id: str) -> str:
+        book = await self._get_owned(book_id, self._require_user(user_id))
+        if book.status == BookStatus.DELETED:
+            raise BookNotFound()
+        parsed = await self._parsed_texts.get(book.id)
+        if parsed is None:
+            raise ParsedTextNotFound()
+        return parsed.text
 
     async def require_ready(self, user_id: str, book_id: str) -> BookSchema:
         """创建 workspace / session 前的“门卫”。
@@ -1363,6 +1440,46 @@ class BookService:
             raise JobNotFound()
 
         return JobData(job=Job.from_entity(job), book_status=book.status)
+
+    async def get_job_context(self, job_id: str) -> JobContext:
+        """worker 取到消息后调用：拿到解析任务和原文件信息。
+
+        和 get_job() 的区别：
+        - get_job() 面向 HTTP 客户端，必须校验 user_id 归属；
+        - 本方法面向后台 worker：消息里只有 job_id，没有用户身份，
+          所以不做归属校验（消息只可能由本服务写入队列）。
+
+        只读：不加锁、不改任何状态。状态推进仍由 begin_job /
+        update_job_progress / finish_job / fail_job 负责。
+
+        异常约定：
+        - 任务不存在 → JobNotFound（可能是被清理的旧消息）；
+        - 书本不存在 / 已删除 / 已清空 → InvalidState，worker 应 ack 丢弃；
+        - 没有 storage_path → InvalidState，说明上传流程没走完。
+        """
+        job = await self._jobs.get(job_id)
+        if job is None:
+            raise JobNotFound()
+
+        book = await self._books.get(job.book_id)
+        if book is None:
+            raise BookNotFound("任务对应的书本不存在")
+        if book.status in {BookStatus.DELETED, BookStatus.PURGED}:
+            raise InvalidState("书本已删除，任务终止")
+        if not book.storage_path:
+            raise InvalidState("书本缺少对象存储路径，任务终止")
+
+        return JobContext(
+            job_id=job.id,
+            book_id=job.book_id,
+            user_id=book.user_id,
+            job_type=job.type,
+            mode=job.mode,
+            storage_path=book.storage_path,
+            file_name=book.file_name,
+            file_mime=book.file_mime,
+            skill_config=book.skill_config,
+        )
 
     # ------------------------------------------------------------------ #
     # worker 回调：job 与 book 状态必须一起推进
@@ -1502,6 +1619,50 @@ class BookService:
         # 返回最新任务状态，worker 可以选择忽略，也可以写日志。
         return Job.from_entity(job)
 
+    async def save_job_parsed_text(
+        self,
+        job_id: str,
+        *,
+        parser: str,
+        page_count: int | None,
+        text: str,
+        output_dir: Path,
+    ) -> bool:
+        async with self._transaction():
+            job = await self._jobs.get_for_update(job_id)
+            if job is None:
+                raise JobNotFound()
+            if job.finished_at is not None or job.progress >= constants.CHUNKS_SAVED_PROGRESS:
+                return False
+            book = await self._books.get_for_update(job.book_id)
+            if book is None:
+                raise BookNotFound()
+            if book.status != BookStatus.PARSING:
+                raise InvalidState("书本当前状态无法保存解析文本")
+            await self._parsed_texts.save(book.id, job.id, parser, page_count, text)
+            await asyncio.to_thread(write_text_atomically, output_dir / f"{job.id}.txt", text)
+        return True
+
+    async def save_job_chunks(self, job_id: str, chunks: Sequence[Chunk]) -> None:
+        """Commit the new chunks and the slicing checkpoint together."""
+        if not chunks:
+            raise InvalidArgument("没有可保存的文本块")
+        async with self._transaction():
+            job = await self._jobs.get_for_update(job_id)
+            if job is None:
+                raise JobNotFound()
+            if job.finished_at is not None or job.progress >= constants.CHUNKS_SAVED_PROGRESS:
+                return
+            book = await self._books.get_for_update(job.book_id)
+            if book is None:
+                raise BookNotFound()
+            if book.status != BookStatus.PARSING:
+                raise InvalidState("书本当前状态无法保存切片")
+            await self._chunks.replace(job.book_id, chunks)
+            await self._jobs.update_progress(
+                job_id, stage=JobStage.SLICE.value, progress=constants.CHUNKS_SAVED_PROGRESS
+            )
+
     async def finish_job(self, job_id: str) -> Job:
         """解析完成的快捷写法。
 
@@ -1521,6 +1682,7 @@ class BookService:
         *,
         code: str,
         message: str,
+        before_progress: int | None = None,
     ) -> Job:
         """worker 解析失败时调用：记录失败原因，把书标成 failed。
 
@@ -1551,8 +1713,9 @@ class BookService:
             if job is None:
                 raise JobNotFound()
 
-            # 已经结束的任务，不要重复标记失败。
-            if job.finished_at is not None:
+            if job.finished_at is not None or (
+                before_progress is not None and job.progress >= before_progress
+            ):
                 return Job.from_entity(job)
 
             # 如果 worker 没调 begin_job 就直接失败了，这里补记开始时间。
@@ -1736,6 +1899,23 @@ class BookService:
     # 内部：校验与映射
     # ------------------------------------------------------------------ #
 
+    async def _allocate_book_id(self, user_id: str) -> str:
+        if len(user_id) > 64:
+            raise InvalidArgument("user_id 不能超过 64 个字符")
+
+        prefix = user_id
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", user_id):
+            # 可逆编码保留用户区分度，并确保 ID 可用于 URL 和对象存储路径。
+            prefix = "~" + urlsafe_b64encode(user_id.encode()).decode("ascii").rstrip("=")
+
+        # 先提交编号，避免上传文件时持有用户计数器的行锁。
+        async with self._transaction():
+            while True:
+                number = await self._books.next_book_number(user_id)
+                book_id = f"{prefix}_{number:03d}"
+                if not await self._books.exists(book_id):
+                    return book_id
+
     def _require_user(self, user_id: str) -> str:
         """检查 user_id：必须是字符串，去掉首尾空格后不能为空。
 
@@ -1755,15 +1935,10 @@ class BookService:
     def _validate_book_id(self, book_id: str) -> None:
         """检查 book_id 的格式。
 
-        为什么限制这么严？
-        book_id 会拼进对象存储路径。如果允许 "/" 或 ".."，别人可能构造出
-        "../../别的目录" 这种路径，造成安全问题。所以只允许字母、数字、
-        下划线、点、短横线，并且必须以字母或数字开头。
+        book_id 会拼进对象存储路径，因此只接受安全路径片段。
         """
         if not isinstance(book_id, str) or not _BOOK_ID_RE.fullmatch(book_id):
-            raise InvalidArgument(
-                "book_id 只能包含字母、数字、下划线、点、短横线，且不超过 32 字符"
-            )
+            raise InvalidArgument("book_id 格式不合法")
 
     def _validate_declaration(self, declaration: Any) -> _FileDeclaration:
         """把客户端声明的文件信息，清洗成内部可信的 _FileDeclaration。
