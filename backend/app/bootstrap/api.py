@@ -104,22 +104,28 @@ def create_app(
                 "BYOK requires guest mode without debug, host keys or overrides"
             )
     elif settings.app_reading_model != "disabled":
-        if (
-            not settings.app_guest_origin
-            or not 0 < settings.app_call_reserve_fen <= settings.app_daily_budget_fen
-        ):
-            raise ValueError(
-                "Guest origin and explicit daily and per-call budgets required"
-            )
-        if (
-            not settings.app_books_enabled
-            or reading_model
-            or reading_factory
-            or settings.app_dev_auth
-        ):
-            raise ValueError(
-                "Configured model requires book bindings without development auth or overrides"
-            )
+        if settings.app_dev_auth:
+            # Local development only: developer identity with host key, no guest budgets.
+            if not settings.app_books_enabled or reading_model or reading_factory:
+                raise ValueError(
+                    "Local model requires book bindings without overrides"
+                )
+        else:
+            if (
+                not settings.app_guest_origin
+                or not 0 < settings.app_call_reserve_fen <= settings.app_daily_budget_fen
+            ):
+                raise ValueError(
+                    "Guest origin and explicit daily and per-call budgets required"
+                )
+            if (
+                not settings.app_books_enabled
+                or reading_model
+                or reading_factory
+            ):
+                raise ValueError(
+                    "Configured model requires book bindings without development auth or overrides"
+                )
         if not key or not key.get_secret_value().strip():
             raise ValueError("DEEPSEEK_API_KEY required")
 
@@ -157,11 +163,17 @@ def create_app(
             open_app_pool(settings.app_database_url) as pool,
             httpx.AsyncClient(trust_env=False, follow_redirects=False) as client,
         ):
-            budget = DailyBudget(
-                pool, settings.app_daily_budget_fen, settings.app_call_reserve_fen
-            )
-            if site:
-                app.state.site_budget = budget
+            if settings.app_dev_auth:
+
+                async def budget() -> None:
+                    return None
+
+            else:
+                budget = DailyBudget(
+                    pool, settings.app_daily_budget_fen, settings.app_call_reserve_fen
+                )
+                if site:
+                    app.state.site_budget = budget
             adapter = DeepSeekModelAdapter(
                 client,
                 DeepSeekConfig(api_key=key),
@@ -201,6 +213,8 @@ def create_app(
                         store,
                         task_bindings,
                         cloud_documents=settings.app_cloud_documents,
+                        embedding_key=settings.embedding_api_key,
+                        mineru_token=settings.mineru_token,
                         reading_factory=reading_factory,
                         reading_model=model,
                         web_search=search,

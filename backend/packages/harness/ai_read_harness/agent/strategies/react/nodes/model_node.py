@@ -13,6 +13,7 @@ from ai_read_harness.agent.context import (
 )
 from ai_read_harness.agent.receipts import record_request
 from ai_read_harness.agent.graph import AgentRuntimeContext
+from ai_read_harness.agent.progress import degradation_reason, stalled_turns
 from ai_read_harness.agent.state import AgentState, ModelDecision
 from ai_read_harness.agent.stopping import AgentStopReason, check_after_model
 from ai_read_harness.context import ContextBuildRejected
@@ -49,11 +50,21 @@ async def model_node(state: AgentState, runtime: Runtime[AgentRuntimeContext]) -
         run=execution.context,
         view=ctx.tool_view,
         capabilities=deps.model.capabilities(config.model_settings.model),
+        progress=deps.progress,
     )
 
     # 如果当前状态不满足继续执行的条件，则提前停止 Agent
     if isinstance(call, AgentStopReason):
         return {"stop_reason": call}
+
+    degrade = degradation_reason(state, config.limits, deps.progress)
+    if degrade is not None:
+        emit(
+            "agent_degraded",
+            reason=degrade.value,
+            step=call.step,
+            stalled_turns=stalled_turns(state, deps.progress),
+        )
 
 
     # ==========================================================
@@ -119,6 +130,7 @@ async def model_node(state: AgentState, runtime: Runtime[AgentRuntimeContext]) -
         model=deps.model,
         checks=deps.checks,
         estimated_margin=prepared.budget.estimated_margin,
+        progress=deps.progress,
     )
 
     # 如果请求未通过校验，则停止执行，不调用模型
@@ -201,6 +213,12 @@ async def model_node(state: AgentState, runtime: Runtime[AgentRuntimeContext]) -
         finish_reason=response.finish_reason,
         **usage
     )
+    if (
+        degrade is not None
+        and response.finish_reason is FinishReason.TOOL_CALLS
+        and reason in (None, AgentStopReason.STEP_LIMIT)
+    ):
+        reason = AgentStopReason.FALLBACK_FAILED
 
     # 如果触发停止条件，则返回资源消耗信息和停止原因
     if reason:
@@ -217,6 +235,9 @@ async def model_node(state: AgentState, runtime: Runtime[AgentRuntimeContext]) -
             **usage,
             "answer": response.message.content
         }
+
+    if degrade is not None:
+        return {**usage, "stop_reason": AgentStopReason.FALLBACK_FAILED}
 
     # 情况二：模型未正常结束生成，且未触发停止条件
     # 将模型响应封装为完整的 ModelDecision，交给后续节点处理

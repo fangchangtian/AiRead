@@ -26,6 +26,7 @@ type Citation = { anchor: Anchor; number: number; offsets: number[]; text: strin
 type Turn = Question & {
   web_used?: boolean
   web_sources?: { title: string; url: string }[]
+  web_queries?: string[]
   turn_id: string
   answer: string
   task_id: string
@@ -100,6 +101,7 @@ const stopMessages: Record<string, string> = {
   AGENT_TOKEN_BUDGET: '本轮问答的用量已达上限，请缩小提问范围后再试。',
   AGENT_USAGE_UNVERIFIABLE: '暂时无法核实模型用量，请稍后再试。',
   AGENT_OUTPUT_TRUNCATED: '回答过长，未能完整生成。请尝试要求简短回答。',
+  AGENT_FALLBACK_FAILED: '检索已停止，但未能生成降级回答，请稍后重试。',
 }
 
 function JobCard({ job, done }: { job: Job; done: () => void }) {
@@ -223,13 +225,13 @@ export function Dialogue({
   setNotes,
 }: Props) {
   const [question, type] = useState('')
-  const [webQuery, setWebQuery] = useState<string | null>(null)
+  const [webEnabled, setWebEnabled] = useState(false)
   const [safe, protect] = useSaved('spoilers.' + id, false)
   const [rev, bump] = useState(0)
   const [tick, refreshPolicy] = useState(0)
   const { data: policy } = useResource<{ model: string; available?: boolean; web_search?: boolean }>('/books/workspace/policy', rev + tick)
-  const searching = !!policy?.web_search && !safe && webQuery !== null
-  useEffect(() => setWebQuery(null), [id, sid, safe])
+  const searching = !!policy?.web_search && !safe && webEnabled
+  useEffect(() => setWebEnabled(false), [id, sid, safe])
   const exhausted = policy?.available === false
   useEffect(() => {
     if (!exhausted) return
@@ -278,7 +280,7 @@ export function Dialogue({
   async function ask(q: Question) {
     const { task_id } = await submit('reading.ask', byok ? { ...q, key_generation: generation } : q)
     track((old) => [...old, { task_id, question: q.question, sid: q.session_id }])
-    setWebQuery(null)
+    setWebEnabled(false)
     type((text) => (text === q.question ? '' : text))
     remove()
     setNotes([])
@@ -294,7 +296,7 @@ export function Dialogue({
     }
   }
   async function post() {
-    if (!question.trim() || (searching && !webQuery.trim())) return
+    if (!question.trim()) return
     if (safe && quote && quote.end > cursor.start) {
       notify('选区超出防剧透范围，请先调整阅读进度')
       return
@@ -303,7 +305,7 @@ export function Dialogue({
     setSid(session)
     refresh()
     await ask({
-      ...(searching ? { web_query: webQuery.trim() } : {}),
+      ...(searching ? { web_query: question.trim().slice(0, 256) } : {}),
       question,
       session_id: session,
       version_id: cursor.version_id,
@@ -325,7 +327,7 @@ export function Dialogue({
     if (draft) {
       protect(draft.reading_scope === 'UP_TO_POSITION')
       if (t.web_query && policy?.web_search && window.confirm(
-        '允许 AI 按需将以下关键词发送给博查搜索？取消则仅使用书籍和模型知识。\n' + t.web_query
+        '允许 AI 本轮按需联网搜索？AI 会自行生成公开查询词发送给博查，取消则仅使用书籍和模型知识。'
       )) draft.web_query = t.web_query
       await ask(draft)
     }
@@ -400,7 +402,7 @@ export function Dialogue({
             {t.web_used === false && <small>本轮未调用联网搜索</small>}
             {t.web_query && t.web_used !== false && (
               <div className="web-sources">
-                <small>联网搜索 · {t.web_query}</small>
+                <small>联网搜索 · {t.web_queries?.length ? t.web_queries.join(' / ') : t.web_query}</small>
                 {t.web_sources?.length ? t.web_sources.map((source, i) =>
                   URL.canParse(source.url) && /^https?:\/\//i.test(source.url) && (
                     <div key={source.url}>
@@ -489,14 +491,6 @@ export function Dialogue({
         {(policy?.model === 'deepseek' || (byok && generation)) && (
           <small>发送即同意将问题、相关书摘、历史和所选笔记提交至 DeepSeek。</small>
         )}
-        {searching && (
-          <label>
-            <small>由 AI 按需搜索。调用时仅将下方关键词发送给博查，请勿填写隐私信息。</small>
-            <input className="web-query" aria-label="联网搜索关键词" value={webQuery} maxLength={256} required
-              placeholder="输入公开关键词，如 关陇集团 陈寅恪"
-              onChange={e => setWebQuery(e.target.value)} />
-          </label>
-        )}
         <textarea
           aria-label="提问"
           disabled={!canAsk}
@@ -520,12 +514,12 @@ export function Dialogue({
           {policy?.web_search && (
             <label title={safe ? '关闭防剧透后可搜索网页' : '允许 AI 按需搜索网页'}>
               <input type="checkbox" disabled={!canAsk || safe || busy} checked={searching}
-                onChange={e => setWebQuery(e.target.checked ? question.slice(0, 256) : null)} />
+                onChange={e => setWebEnabled(e.target.checked)} />
               联网搜索
             </label>
           )}
           <small className="fill">{safe ? '前 ' + cursor.start + ' 字' : '全书'}</small>
-          <button className="primary" disabled={!canAsk || busy || !question.trim() || (searching && !webQuery.trim())}>
+          <button className="primary" disabled={!canAsk || busy || !question.trim()}>
             发送
           </button>
         </div>

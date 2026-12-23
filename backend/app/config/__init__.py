@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     ] = "disabled"
     bocha_api_key: SecretStr | None = None
     deepseek_api_key: SecretStr | None = None
+    embedding_api_key: SecretStr | None = None
+    mineru_token: SecretStr | None = None
     app_cloud_documents: bool = False
     app_http_ip_test: bool = False
     app_guest_origin: str | None = None

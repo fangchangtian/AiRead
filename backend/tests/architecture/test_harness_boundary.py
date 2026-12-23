@@ -8,12 +8,12 @@ def test_agent_contract_dependencies():
     allowed = {
         "input":{"contracts","context"},
         "context": {
-            "context", "agent.state", "agent.input", "agent.config", "agent.stopping",
+            "context", "agent.state", "agent.input", "agent.config", "agent.stopping", "agent.progress",
             "models", "run", "tools", "exceptions", "contracts.canonical_json", "contracts.same_contracts",
         },
         "identity":{"context","models","contracts","tools","agent.input","agent.config","agent.state","agent.context"},
         "config": {"models.settings","checkpoints", "contracts", "tools"},
-        "dependencies": {"agent.context", "agent.receipts.RequestReceipts", "models", "tools", "context"},
+        "dependencies": {"agent.context", "agent.progress", "agent.receipts.RequestReceipts", "models", "tools", "context"},
         "receipts": {"agent.config.PolicyIdentity", "checkpoints", "context.recovery", "contracts.JSONObject", "models.ModelRequest"},
         "execution": {"checkpoints", "contracts", "models", "run", "tools"},
         "stopping": {"agent.config", "context", "exceptions", "models"},

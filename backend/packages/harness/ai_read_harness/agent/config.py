@@ -17,12 +17,22 @@ class PolicyIdentity(Contract):
     configuration: JSONObject
 
 
+DEFAULT_FALLBACK_INSTRUCTIONS = (
+    "Tool use has stopped because retrieval made no further progress. "
+    "Do not request tools or pretend to read more material. Answer directly "
+    "using your own knowledge and the evidence already provided. Clearly "
+    "distinguish book evidence from your own knowledge, and never fabricate "
+    "quotations, pages, or citations."
+)
+
+
 class AgentLimits(Contract):
     """Count completed model responses, including the final answer and truncated responses."""
 
     max_steps: PositiveInt
     max_total_tokens: PositiveInt | None = None
     max_parallel_tools: Annotated[int, Field(ge=1, le=3)] = 3
+    max_stalled_turns: PositiveInt | None = None
 
 
 class AgentConfig(Contract):
@@ -33,6 +43,7 @@ class AgentConfig(Contract):
     allowed_tools: tuple[str, ...] = ()
     model_timeout_seconds: PositiveFloat
     default_tool_timeout_seconds: PositiveFloat
+    fallback_instructions: NonblankText = DEFAULT_FALLBACK_INSTRUCTIONS
 
     @field_validator("allowed_tools")
     @classmethod
@@ -43,12 +54,12 @@ class AgentConfig(Contract):
 
 
 class _Envelope(Contract):
-    snapshot_version: Literal[2]
+    snapshot_version: Literal[3]
     config: AgentConfig
 
 
 def config_snapshot(config: AgentConfig) -> JSONObject:
-    return _Envelope(snapshot_version=2, config=config).model_dump(mode="json")
+    return _Envelope(snapshot_version=3, config=config).model_dump(mode="json")
 
 
 def restore_config(snapshot: JSONObject | str | bytes) -> AgentConfig:

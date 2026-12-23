@@ -7,6 +7,7 @@ import pytest
     "agent",
     "agent.config",
     "agent.dependencies",
+    "agent.progress",
     "agent.execution",
     "agent.result",
     "agent.stopping",

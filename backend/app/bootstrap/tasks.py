@@ -73,12 +73,16 @@ async def open_tasks(
     guest_keys=None,
     site_budget=None,
     cloud_documents=False,
+    embedding_key=None,
+    mineru_token=None,
     guest_storage_mib=1024,
     low_memory=False,
 ) -> AsyncIterator[TaskRuntime]:
     from app.bootstrap.documents import providers
 
-    async with open_app_pool(url) as pool, providers(cloud_documents) as external:
+    async with open_app_pool(url) as pool, providers(
+        cloud_documents, embedding_key=embedding_key, mineru_token=mineru_token
+    ) as external:
         runtime = await postgres_runtime(store=store)
         books = None
         reading = None

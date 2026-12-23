@@ -314,6 +314,62 @@ def test_parallel_search_fits_flash_replay(modes):
             assert hit["citation_id"] in {e.citation_id for e in result.output.evidence}
 
 
+def test_progress_fallback_answers_from_model_knowledge():
+    class StalledModel(Model):
+        async def invoke(self, request, *, timeout_seconds, on_text=None):
+            self.requests.append(request)
+            usage = ModelUsage(total_tokens=500)
+            if request.tools:
+                return ModelResponse(
+                    finish_reason=FinishReason.TOOL_CALLS,
+                    usage=usage,
+                    message=ModelMessage(
+                        role="assistant",
+                        tool_calls=(
+                            ModelToolCall(
+                                provider_call_id="p",
+                                name="book__search",
+                                arguments={"query": "不存在", "mode": "exact"},
+                            ),
+                        ),
+                    ),
+                )
+            return ModelResponse(
+                finish_reason=FinishReason.STOP,
+                usage=usage,
+                message=ModelMessage(
+                    role="assistant",
+                    content="书中没有直接依据，以下基于通用知识回答。",
+                ),
+            )
+
+    async def execute():
+        runtime = memory_runtime()
+        store = Store()
+        flow = ReadingWorkflow(
+            ReadingService(store, Library(store, None)),
+            AgentRunner(graph=REACT, host=AgentExecutionFactory(runtime=runtime)),
+            model,
+            "offline",
+        )
+        return await RunService(runtime=runtime).run(
+            workflow=flow, input=snapshot(question())
+        )
+
+    model = StalledModel()
+    result = asyncio.run(execute())
+    assert isinstance(result, RunCompleted)
+    assert not isinstance(result.output, AgentStopped)
+    assert result.output.answer.startswith("书中没有直接依据")
+    assert result.output.usage.steps == 3
+    assert len(model.requests) == 3
+    assert model.requests[-1].tools == ()
+    assert any(
+        m.role == "user" and "本轮检索已达到进展限制" in m.content
+        for m in model.requests[-1].messages
+    )
+
+
 @pytest.mark.parametrize(
     "fault", ["above_target", "oversize", "revoked", "invalid_arguments"]
 )
@@ -495,7 +551,7 @@ async def test_web_search_is_opt_in_and_sources_are_separate(use_web):
                                 name="web__search",
                                 arguments=args,
                             )
-                            for i, args in enumerate([{}, {}, {"query": "private"}])
+                            for i, args in enumerate([{"query": "private"}, {"query": "private"}, {}])
                         ),
                     ),
                 )
@@ -549,18 +605,21 @@ async def test_web_search_is_opt_in_and_sources_are_separate(use_web):
     )
     assert isinstance(result, RunCompleted), result
     assert "Web excerpt" not in model.requests[0].model_dump_json()
+    assert "public" not in model.requests[0].model_dump_json()
     assert result.output.web_used is use_web
     assert result.output.evidence
     if not use_web:
         assert not sent and result.output.web_sources is None
+        assert result.output.web_queries == ()
         return
-    assert sent == [dict(query="public", summary=True, count=5)]
+    assert sent == [dict(query="private", summary=True, count=5)]
     assert len(model.requests) == 3
     task.run_id = result.run_id
     delivered = await definition.validate_output(task, result.output)
     assert delivered["web_sources"] == [
         {"title": "History", "url": "https://example.org/history"}
     ]
+    assert delivered["web_queries"] == ["private"]
     assert delivered["citations"] == []
 
 

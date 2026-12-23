@@ -14,6 +14,7 @@ from .models import ReadingInput, InvalidReading
 from .service import ReadingService
 from .preview import Preview
 from .agent.config import configuration
+from .agent.progress import ReadingProgress
 from .agent.input import build_input
 from .agent.context import reading_pipeline
 from .agent.tools import Access, ReadingToolScope, registry
@@ -97,19 +98,14 @@ class ReadingWorkflow:
                 raise InvalidReading()
             from .agent.tools.web import bind_search
 
-            bind_search(
-                tools,
-                self.web_search,
-                q.web_query.strip(),
-                preview,
-                snapshot.web_results,
-            )
+            bind_search(tools, self.web_search, preview)
         dependencies = AgentDependencies(
             receipts=receipts,
             model=adapter,
             registry=tools,
             context_builder=reading_pipeline(),
             checks=(access,),
+            progress=ReadingProgress(),
         )
         result = await entry(
             context=context,
@@ -136,4 +132,5 @@ class ReadingWorkflow:
             evidence=receipts.evidence,
             web_used=receipts.web_used,
             web_sources=receipts.web_sources,
+            web_queries=receipts.web_queries,
         )

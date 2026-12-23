@@ -133,6 +133,7 @@ class ReadingTurn(Question):
     web_sources: list[WebSource] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    web_queries: list[str] | None = Field(default=None, exclude_if=lambda v: v is None)
     note_revisions: dict[str, int] = Field(default_factory=dict)
     turn_id: str
     task_id: str

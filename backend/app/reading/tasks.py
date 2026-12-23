@@ -101,6 +101,11 @@ class ReadingTask:
                 if question.web_query and isinstance(output, ReadingCompleted)
                 else {}
             ),
+            **(
+                {"web_queries": list(output.web_queries)}
+                if question.web_query and isinstance(output, ReadingCompleted)
+                else {}
+            ),
             "turn_id": new_ulid(),
             "usage": dict(
                 **output.usage.model_dump(), total_tokens=output.usage.total_tokens

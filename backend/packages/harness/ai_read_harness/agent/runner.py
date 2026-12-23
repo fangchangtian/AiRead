@@ -109,8 +109,25 @@ class AgentRunner:
         # Keep host policies separate from the ordered checks actually executed.
         marker = "harness.before_model_checks"
         receipt_marker = "harness.request_receipt"
-        if any(policy.name in (marker, receipt_marker) for policy in policies):
+        progress_marker = "harness.progress_policy"
+        if any(policy.name in (marker, receipt_marker, progress_marker) for policy in policies):
             raise ConfigurationError("Reserved check policy name")
+        if dependencies.progress is not None:
+            spec = getattr(dependencies.progress, "identity", None)
+            if not isinstance(spec, PolicyIdentity) or not callable(
+                getattr(dependencies.progress, "evidence_keys", None)
+            ):
+                raise ConfigurationError(
+                    "ProgressPolicy requires a PolicyIdentity and evidence_keys method"
+                )
+            policies = (
+                *policies,
+                PolicyIdentity(
+                    name=progress_marker,
+                    version="1",
+                    configuration={"policy": spec.model_dump(mode="json")},
+                ),
+            )
         if dependencies.receipts is not None:
             policies = (
                 *policies,

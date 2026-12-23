@@ -7,6 +7,7 @@ from ai_read_harness.models import ModelAdapter
 from ai_read_harness.tools.registry import ToolRegistry
 
 from .context import BeforeModelCheck
+from .progress import ProgressPolicy
 from .receipts import RequestReceipts
 
 
@@ -17,6 +18,7 @@ class AgentDependencies:
     context_builder: ContextBuilder
     checks: tuple[BeforeModelCheck, ...] = ()
     receipts: RequestReceipts | None = None
+    progress: ProgressPolicy | None = None
 
     def __post_init__(self) -> None:
         # Capture the order even if the host supplied a mutable collection.

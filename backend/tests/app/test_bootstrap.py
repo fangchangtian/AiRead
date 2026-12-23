@@ -33,6 +33,23 @@ def test_api_config_isolated_from_legacy_settings(monkeypatch):
         Settings(_env_file=None, app_port=65536)
 
 
+async def test_document_providers_accept_environment_credentials(monkeypatch):
+    monkeypatch.setenv("EMBEDDING_API_KEY", "embedding-key")
+    monkeypatch.setenv("MINERU_TOKEN", "mineru-token")
+    config = Settings(_env_file=None)
+    from app.bootstrap.documents import providers
+
+    async with providers(
+        True,
+        embedding_key=config.embedding_api_key,
+        mineru_token=config.mineru_token,
+    ) as external:
+        index, ocr = external
+        assert index.model == "dashscope-text-embedding-v3-1024"
+        assert index.embedder.key.get_secret_value() == "embedding-key"
+        assert ocr.key.get_secret_value() == "mineru-token"
+
+
 async def test_minimal_api_without_workers_or_database():
     factory = Mock(side_effect=AssertionError("Unexpected connection"))
     app = create_app(Settings(_env_file=None), database_factory=factory)

@@ -122,6 +122,9 @@ def identity(provider="local", generation=None, **changes):
         {"max_parallel_tools": 0},
         {"max_parallel_tools": 4},
         {"max_parallel_tools": False},
+        {"max_stalled_turns": 0},
+        {"max_stalled_turns": True},
+        {"max_stalled_turns": "2"},
     ],
 )
 def test_limits(values):
@@ -139,6 +142,7 @@ def test_limits(values):
         {"allowed_tools": ("bad",)},
         {"allowed_tools": ("a__b__c",)},
         {"allowed_tools": ("a__" + "b" * 62,)},
+        {"fallback_instructions": " "},
     ],
 )
 def test_config_rejects_invalid_values(values):
@@ -159,7 +163,7 @@ def test_snapshot_is_complete_and_detached():
         original.name = "other"
 
 
-@pytest.mark.parametrize("version", [1, True, 1.0, "1", None])
+@pytest.mark.parametrize("version", [1, 2, True, 1.0, "1", None])
 def test_version(version):
     with pytest.raises(InvalidCheckpoint):
         restore_config(config_snapshot(config()) | {"snapshot_version": version})

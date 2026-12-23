@@ -546,11 +546,6 @@ article p,
 .web-sources a {
   color: var(--accent);
 }
-.compose .web-query {
-  width: 100%;
-  margin: 5px 0;
-  padding: 6px;
-}
 .compose textarea {
   border: none;
   padding: 5px;

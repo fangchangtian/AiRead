@@ -35,6 +35,7 @@ WITH RECURSIVE lineage AS (
 )
 SELECT t.session_id,t.version_id,t.turn_id,t.task_id,t.question,t.answer,
        job.input->>'web_query' AS web_query, job.result->'web_sources' AS web_sources,
+       job.result->'web_queries' AS web_queries,
        job.result->'web_used' AS web_used,t.citations,t.citation_warnings,
        t.position,t.selection,t.reading_scope,t.delivered_at,t.note_ids,t.note_revisions
 FROM lineage l JOIN ai_read_app.reading_turns t USING(session_id)

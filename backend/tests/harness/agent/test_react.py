@@ -79,19 +79,36 @@ class Example:
         provider="test", behavior_version="1", counting_version="1", generation={}
     )
 
-    def __init__(self, *responses, steps=4, budget=None, parallel=3, streaming=True):
+    def __init__(
+        self,
+        *responses,
+        steps=4,
+        budget=None,
+        parallel=3,
+        streaming=True,
+        progress=None,
+        stalled=None,
+        fallback=None,
+    ):
         self.responses = iter(responses)
-        self.config = AgentConfig(
+        settings = dict(
             name="example",
             instructions="Look up the requested data.",
             model_settings=ModelSettings(model="scripted", max_output_tokens=32),
             limits=AgentLimits(
-                max_steps=steps, max_total_tokens=budget, max_parallel_tools=parallel
+                max_steps=steps,
+                max_total_tokens=budget,
+                max_parallel_tools=parallel,
+                max_stalled_turns=stalled,
             ),
             allowed_tools=(READ, "catalog__write", "catalog__unknown"),
             model_timeout_seconds=5,
             default_tool_timeout_seconds=5,
         )
+        if fallback is not None:
+            settings["fallback_instructions"] = fallback
+        self.config = AgentConfig(**settings)
+        self.progress = progress
         self.streaming = streaming
         self.requests = []
         self.fragments = []
@@ -159,6 +176,7 @@ class Example:
                     registry=registry,
                     context_builder=ContextPipeline(),
                     checks=self.checks,
+                    progress=self.progress,
                 ),
                 on_text=self.fragments.append,
             )
@@ -242,6 +260,94 @@ def test_safe_mixed_feedback():
         *((f"p{i}", {"error_code": "TOOL_NOT_AVAILABLE"}) for i in range(3, 6)),
     ]
     assert "private diagnostic" not in example.requests[-1].model_dump_json()
+
+
+class ValueProgress:
+    identity = PolicyIdentity(name="test.progress", version="1", configuration={})
+
+    def evidence_keys(self, *, tool, arguments, payload):
+        output = payload.get("output")
+        if type(output) is not int:
+            return frozenset()
+        return frozenset({f"value:{output}"})
+
+
+FALLBACK = "ANSWER_FROM_MODEL_KNOWLEDGE"
+
+
+def test_progress_limit_degrades_to_model_knowledge():
+    example = Example(
+        calls(1),
+        calls(1),
+        calls(1),
+        ANSWER,
+        steps=6,
+        stalled=2,
+        progress=ValueProgress(),
+        fallback=FALLBACK,
+    )
+    result = example.execute()
+    assert isinstance(result, AgentCompleted) and result.answer == "done"
+    assert result.usage.steps == 4
+    assert len(example.requests) == 4
+    assert READ in [t.name for t in example.requests[0].tools]
+    assert example.requests[-1].tools == ()
+    assert FALLBACK in example.requests[-1].messages[1].content
+    assert len(example.executed) == 3
+
+
+def test_new_evidence_resets_progress():
+    example = Example(
+        calls(1),
+        calls(1),
+        calls(2),
+        calls(2),
+        ANSWER,
+        steps=6,
+        stalled=2,
+        progress=ValueProgress(),
+        fallback=FALLBACK,
+    )
+    result = example.execute()
+    assert isinstance(result, AgentCompleted) and result.answer == "done"
+    assert result.usage.steps == 5
+    assert all(example.requests[-1].tools)
+    assert FALLBACK not in example.requests[-1].messages[1].content
+    assert len(example.executed) == 4
+
+
+def test_step_guard_reserves_final_answer():
+    example = Example(
+        calls(1),
+        calls(2),
+        ANSWER,
+        steps=3,
+        stalled=2,
+        progress=ValueProgress(),
+        fallback=FALLBACK,
+    )
+    result = example.execute()
+    assert isinstance(result, AgentCompleted) and result.answer == "done"
+    assert result.usage.steps == 3
+    assert example.requests[-1].tools == ()
+    assert FALLBACK in example.requests[-1].messages[1].content
+    assert len(example.executed) == 2
+
+
+def test_degraded_model_tool_call_fails_safely():
+    example = Example(
+        calls(1),
+        calls(2),
+        steps=2,
+        stalled=2,
+        progress=ValueProgress(),
+        fallback=FALLBACK,
+    )
+    result = example.execute()
+    assert isinstance(result, AgentStopped)
+    assert result.reason is AgentStopReason.FALLBACK_FAILED
+    assert result.usage.steps == 2
+    assert len(example.executed) == 1
 
 
 def test_unknown_outcome_is_not_feedback():

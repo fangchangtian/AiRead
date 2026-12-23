@@ -9,6 +9,7 @@ from ai_read_harness.tools.registry import ToolView
 
 from .config import AgentConfig, PolicyIdentity
 from .input import AgentInput
+from .progress import ProgressPolicy, degradation_reason
 from .state import AgentState, CommittedToolTurn, validate_state_invariants
 from .stopping import AgentStopReason, check_before_model
 
@@ -49,6 +50,13 @@ def authorized_tools(config, view):
     return tuple(t.model_copy(deep=True) for t in tools)
 
 
+def effective_tools(config, view, state, progress=None):
+    tools = authorized_tools(config, view)
+    if degradation_reason(state, config.limits, progress) is not None:
+        return ()
+    return tools
+
+
 def build_context_call(
     *,
     input: AgentInput,
@@ -57,6 +65,7 @@ def build_context_call(
     run: RunContext,
     view: ToolView,
     capabilities: ModelCapabilities,
+    progress: ProgressPolicy | None = None,
 ) -> ContextCall | AgentStopReason:
     if run != view.context:
         raise ValueError("Tool view belongs to another attempt")
@@ -71,19 +80,30 @@ def build_context_call(
     )
     if reason:
         return reason
+    degrade = degradation_reason(state, config.limits, progress)
+    tools = effective_tools(config, view, state, progress)
+    instructions = input.instructions
+    if degrade is not None:
+        instructions = (
+            config.fallback_instructions
+            if not instructions
+            else instructions + "\n" + config.fallback_instructions
+        )
     limit = config.limits.max_total_tokens
     return ContextCall(
         run=run,
         step=state["steps"] + 1,
         task=input.task,
         system_instructions=config.instructions,
-        task_instructions=input.instructions,
+        task_instructions=instructions,
         initial_context=input.context.model_copy(deep=True),
         interactions=tuple(map(to_tool_interaction, state["committed_turns"])),
         model_settings=config.model_settings,
         capabilities=capabilities,
-        tools=authorized_tools(config, view),
-        tool_output_fields=MappingProxyType(dict(view.context_output_fields())),
+        tools=tools,
+        tool_output_fields=MappingProxyType(
+            {} if degrade is not None else dict(view.context_output_fields())
+        ),
         remaining_agent_tokens=None
         if limit is None
         else limit - state["reported_tokens"],
@@ -105,7 +125,16 @@ def rejection_reason(result):
 
 
 async def check_prepared_request(
-    *, prepared, call, config, state, view, model, checks=(), estimated_margin=0
+    *,
+    prepared,
+    call,
+    config,
+    state,
+    view,
+    model,
+    checks=(),
+    estimated_margin=0,
+    progress=None,
 ):
     """Recheck the final projection against trusted inputs before dispatch."""
     from ai_read_harness.context.budget import ContextBudget
@@ -125,7 +154,9 @@ async def check_prepared_request(
         or state["stop_reason"]
         or request.model != config.model_settings.model
         or request.max_output_tokens != config.model_settings.max_output_tokens
-        or not same_contracts(request.tools, authorized_tools(config, view))
+        or not same_contracts(
+            request.tools, effective_tools(config, view, state, progress)
+        )
         or prepared.budget
         != ContextBudget(
             caps.context_window,
