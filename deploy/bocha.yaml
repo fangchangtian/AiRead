@@ -1,0 +1,6 @@
+services:
+  api:
+    secrets: [bocha_api_key]
+secrets:
+  bocha_api_key:
+    file: ../private/bocha_api_key

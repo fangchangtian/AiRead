@@ -7,7 +7,7 @@
 - 所属阶段：阶段四
 - 优先级：High
 - 当前状态：2026-12-09 实现与隔离 PostgreSQL 回归完成。
-- 前置依赖：TASK-005 的 `build_prompt`、TASK-008 的模型步骤及 TASK-010 的共用模型节点。与 [TASK-012](TASK-012-阶段四上下文选择.md)、[TASK-015](../blocked/TASK-015-阶段四Token-Budget.md) 对齐投影、载荷渲染和计数接口。[阶段四设计 §3.3](../../03_技术设计/architecture/阶段四上下文工程设计.md#33-上下文构建) · [混合写入方案](../../03_技术设计/architecture/上下文混合写入模式设计.md)
+- 前置依赖：TASK-005 的 `build_prompt`、TASK-008 的模型步骤及 TASK-010 的共用模型节点。与 [TASK-012](TASK-012-阶段四上下文选择.md)、[TASK-015](../blocked/TASK-015-阶段四Token-Budget.md) 对齐投影、载荷渲染和计数接口。阶段四设计 §3.3（旧方案已撤下） · 混合写入方案（旧方案已撤下）
 
 ## 2. 任务目标
 

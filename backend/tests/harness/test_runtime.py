@@ -501,7 +501,84 @@ async def test_commit_without_response_reads_back_within_budget():
             await asyncio.Future()
 
     repo = NoResponse()
-    runtime = Runtime(repository=repo, config=RuntimeConfig(cleanup_timeout_seconds=0.2))
+    runtime = Runtime(
+        repository=repo, config=RuntimeConfig(cleanup_timeout_seconds=0.2)
+    )
     grant = await claim(repo)
     result = await runtime.execute(attempt=grant, workflow=Echo(), input="confirmed")
     assert result.output == "confirmed"
+
+
+@pytest.mark.parametrize("release_offline", [False, True])
+async def test_unleased_admission_fault_does_not_strand_run(release_offline):
+    class Offline(InMemoryRunRepository):
+        async def load_workflow_input(self, ownership):
+            raise RunRepositoryUnavailable("input offline")
+
+        async def release(self, *args, **kwargs):
+            if release_offline:
+                raise RunRepositoryUnavailable("release offline")
+            return await super().release(*args, **kwargs)
+
+    store = MemoryStore()
+    repo = Offline(store)
+    other = InMemoryRunRepository(store)
+    grant = await claim(repo)
+    with pytest.raises(RunRepositoryUnavailable, match="input offline"):
+        await Runtime(repository=repo).execute(
+            attempt=grant, workflow=Echo(), input=None
+        )
+    with pytest.raises(RunOwnershipLost):
+        await other.check_ownership(grant.ownership)
+    successor = await other.acquire(run_id="r")
+    assert isinstance(successor, ClaimedAttempt) and successor.ownership.attempt == 2
+    assert successor.run.deadline_at == grant.run.deadline_at
+    if not release_offline:
+        assert (await repo.list_attempts("r"))[
+            0
+        ].outcome is RunAttemptOutcome.EXECUTION_FAILED
+    with pytest.raises(RunOwnershipLost):
+        await other.finalize(grant.ownership, outcome=WorkflowSucceeded())
+    await other.release(successor.ownership)
+    assert (await other.request_cancel("r")).status is RunStatus.CANCELLED
+
+
+async def test_unleased_late_terminal_commit_is_fenced():
+    proceed = asyncio.Event()
+    late = asyncio.Event()
+
+    class Slow(InMemoryRunRepository):
+        async def finalize(self, owner, *, outcome):
+            try:
+                await asyncio.Future()
+            except asyncio.CancelledError:
+                await proceed.wait()
+            try:
+                return await super().finalize(owner, outcome=outcome)
+            except RunOwnershipLost:
+                late.set()
+                raise
+
+    repo = Slow()
+    grant = await claim(repo)
+    runtime = Runtime(
+        repository=repo, config=RuntimeConfig(cleanup_timeout_seconds=0.1)
+    )
+    with pytest.raises(RunRepositoryUnavailable):
+        await runtime.execute(attempt=grant, workflow=Echo(), input=1)
+    proceed.set()
+    await asyncio.wait_for(late.wait(), 2)
+    assert (await repo.request_cancel("r")).status is RunStatus.CANCELLED
+
+
+async def test_retirement_never_revokes_successor_or_leased_owner():
+    repo = InMemoryRunRepository()
+    grant = await claim(repo)
+    await repo.release(grant.ownership)
+    new = await repo.acquire(run_id="r")
+    await repo.retire_unleased(grant.ownership)
+    assert (await repo.check_ownership(new.ownership)).ownership == new.ownership
+    await repo.release(new.ownership)
+    leased = await repo.acquire(run_id="r", lease_seconds=10)
+    await repo.retire_unleased(leased.ownership)
+    assert (await repo.check_ownership(leased.ownership)).ownership == leased.ownership

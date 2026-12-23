@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from ai_read_harness.contracts import Identifier, same_contracts
 from ai_read_harness.run.exceptions import (
@@ -94,6 +95,32 @@ class ToolOperations(ABC):
     @property
     @abstractmethod
     def _verifier(self) -> ToolVerifier | None: ...
+
+    @abstractmethod
+    async def list_unresolved(self) -> list[ToolExecution]: ...
+
+    async def recover_inherited(self) -> frozenset[UUID]:
+        # Persist all losses before the first potentially slow external lookup.
+        unknown = []
+        for item in await self.list_unresolved():
+            if item.record.status not in (Status.RUNNING, Status.UNKNOWN):
+                continue
+            if item.latest is None or item.latest.run_attempt >= self._owner.attempt:
+                raise ToolExecutionConflict("Expected a prior Run attempt")
+            if item.record.status is Status.RUNNING:
+                item = await self.mark_lost(item)
+            unknown.append(item)
+
+        if self._verifier is None:
+            return frozenset()
+        unverified = set()
+        for item in unknown:
+            try:
+                await self.reconcile(item)
+            except ToolOutcomeUnknown:
+                assert item.latest is not None
+                unverified.add(item.latest.attempt_id)
+        return frozenset(unverified)
 
     async def get(self, call_id: Identifier) -> ToolExecution | None:
         async with self._change(call_id) as change:

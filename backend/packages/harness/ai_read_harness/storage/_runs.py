@@ -18,12 +18,18 @@ from ai_read_harness.run.exceptions import (
     RunOwnershipLost,
 )
 from ai_read_harness.run.lifecycle import RunStatus, resolve_run_status
-from ai_read_harness.run.models import RunRecord, TimeoutSeconds, run_deadline_at
+from ai_read_harness.run.models import (
+    RunDispatchMode,
+    RunRecord,
+    TimeoutSeconds,
+    run_deadline_at,
+)
 from ai_read_harness.run.operations import (
     AcquireResult,
     OwnershipCheck,
     WorkflowFailed,
     WorkflowOutcome,
+    WorkflowSucceeded,
     acquire_rejection,
     resolve_finalization,
     validate_release_outcome,
@@ -31,6 +37,7 @@ from ai_read_harness.run.operations import (
 from ai_read_harness.run.ownership import ClaimedAttempt, RunOwnership
 from ai_read_harness.run.result import RunFailure
 from ai_read_harness.workflows.inputs import EncodedWorkflowInput
+from ai_read_harness.workflows.outputs import WorkflowOutputSnapshot
 
 _DURATION = TypeAdapter(TimeoutSeconds)
 
@@ -49,11 +56,15 @@ class _StoredRun:
     record: RunRecord
     ownership: RunOwnership | None = None
     attempts: tuple[RunAttemptRecord, ...] = ()
+    retired: bool = False
+    output_snapshot: str | None = None
 
     def live(self, now: datetime) -> bool:
         owner = self.ownership
-        return owner is not None and (
-            owner.lease_until is None or now < owner.lease_until
+        return (
+            not self.retired
+            and owner is not None
+            and (owner.lease_until is None or now < owner.lease_until)
         )
 
     def require_owner(self, supplied: RunOwnership, now: datetime) -> RunOwnership:
@@ -84,7 +95,9 @@ class _StoredRun:
             outcome=outcome,
             error_code=error_code,
         )
-        return replace(self, ownership=None, attempts=(*self.attempts[:-1], ended))
+        return replace(
+            self, ownership=None, retired=False, attempts=(*self.attempts[:-1], ended)
+        )
 
     def expire(self, now: datetime) -> "_StoredRun":
         if self.ownership is not None and not self.live(now):
@@ -107,7 +120,14 @@ def _finish(state: _StoredRun, now: datetime, outcome: WorkflowOutcome) -> _Stor
         state = state.close(
             now, RunAttemptOutcome.FINISHED, failure.code if failure else None
         )
-    return replace(state, record=record)
+    snapshot = None
+    if status is RunStatus.COMPLETED and isinstance(outcome, WorkflowSucceeded):
+        snapshot = outcome.output_snapshot
+        if (snapshot is None) != (record.output_codec_version is None):
+            raise InvalidRunTransition("Missing or unexpected Workflow output")
+        if snapshot is not None:
+            WorkflowOutputSnapshot.read(snapshot, run_id=record.run_id).verify(record)
+    return replace(state, record=record, output_snapshot=snapshot)
 
 
 @dataclass(slots=True)
@@ -151,6 +171,47 @@ class _RunOperations(ABC):
             encoded=detached,
         )
 
+    async def create_dispatch(
+        self,
+        *,
+        run_id: Identifier,
+        workflow: WorkflowIdentity,
+        effective_timeout_seconds: float | None,
+        encoded: EncodedWorkflowInput | None,
+        dispatch_mode: RunDispatchMode,
+        output_codec_version: Identifier,
+        cancelled: bool = False,
+    ) -> RunRecord:
+        if dispatch_mode is RunDispatchMode.SCHEDULED and encoded is None:
+            raise InvalidRunTransition("Scheduled Runs require saved input")
+        return await self._create(
+            run_id=run_id,
+            workflow=workflow,
+            effective_timeout_seconds=effective_timeout_seconds,
+            encoded=encoded,
+            dispatch_mode=dispatch_mode,
+            output_codec_version=output_codec_version,
+            cancelled=cancelled,
+        )
+
+    async def settle_scheduled(self, run_id: Identifier) -> bool:
+        """Resolve only already-effective cancellation/expiry without a live owner."""
+        async with self._operation(run_id) as change:
+            state = change.state.expire(change.now)
+            run = state.record
+            if (
+                run.dispatch_mode is not RunDispatchMode.SCHEDULED
+                or run.status.terminal
+                or state.ownership is not None
+            ):
+                return False
+            if run.cancel_requested_at is None and (
+                run.deadline_at is None or run.deadline_at > change.now
+            ):
+                return False
+            change.publish(_finish(state, change.now, None))
+            return True
+
     @abstractmethod
     async def _create(
         self,
@@ -159,6 +220,9 @@ class _RunOperations(ABC):
         workflow: WorkflowIdentity,
         effective_timeout_seconds: float | None,
         encoded: EncodedWorkflowInput | None,
+        dispatch_mode: RunDispatchMode = RunDispatchMode.DIRECT,
+        output_codec_version: Identifier | None = None,
+        cancelled: bool = False,
     ) -> RunRecord: ...
 
     _default_lease_seconds: float | None = None

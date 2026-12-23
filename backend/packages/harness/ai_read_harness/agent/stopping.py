@@ -78,6 +78,19 @@ def check_request_budget(
     return None
 
 
+def check_response_usage(
+    *, limits: AgentLimits, reported_tokens: int, unknown_usage_steps: int
+) -> AgentStopReason | None:
+    """The same strict budget applies to new and restored answers."""
+    budget = limits.max_total_tokens
+    if budget is not None:
+        if unknown_usage_steps:
+            return AgentStopReason.USAGE_UNVERIFIABLE
+        if reported_tokens > budget:
+            return AgentStopReason.TOKEN_BUDGET
+    return None
+
+
 def check_after_model(
     *,
     limits: AgentLimits,
@@ -87,12 +100,13 @@ def check_after_model(
     finish_reason: FinishReason,
 ) -> AgentStopReason | None:
     """Counters already include this complete response. Only tool calls require another step."""
-    budget = limits.max_total_tokens
-    if budget is not None:
-        if unknown_usage_steps:
-            return AgentStopReason.USAGE_UNVERIFIABLE
-        if reported_tokens > budget:
-            return AgentStopReason.TOKEN_BUDGET
+    reason = check_response_usage(
+        limits=limits,
+        reported_tokens=reported_tokens,
+        unknown_usage_steps=unknown_usage_steps,
+    )
+    if reason:
+        return reason
     if finish_reason is FinishReason.LENGTH:
         return AgentStopReason.OUTPUT_TRUNCATED
     if finish_reason is FinishReason.STOP:

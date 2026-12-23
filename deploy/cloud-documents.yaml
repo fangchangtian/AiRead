@@ -1,0 +1,11 @@
+# Add explicitly after site-flash.yaml. Server secrets never enter the web container.
+services:
+  api:
+    environment:
+      APP_CLOUD_DOCUMENTS: "true"
+    secrets: [mineru_token, embedding_key]
+secrets:
+  mineru_token:
+    file: ../private/mineru_token
+  embedding_key:
+    file: ../private/embedding_key

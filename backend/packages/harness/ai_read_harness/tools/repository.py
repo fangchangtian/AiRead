@@ -73,10 +73,24 @@ class ToolExecutionRepository(Protocol):
 
 
 @runtime_checkable
+class ToolBatchReader(Protocol):
+    async def get_many(self, call_ids: tuple[str, ...]) -> dict[str, ToolExecution]:
+        """Read existing facts under current ownership, without registration or dispatch."""
+        ...
+
+
+@runtime_checkable
 class ToolChangeNotifier(Protocol):
     async def tool_version(self) -> int: ...
 
     async def wait_for_tool_change(self, *, after: int) -> None: ...
+
+
+@runtime_checkable
+class ToolRecovery(Protocol):
+    async def recover_tool_attempts(self, ownership: RunOwnership) -> frozenset[UUID]:
+        """Fence inherited calls without dispatch. Return checked, unverified attempt IDs."""
+        ...
 
 
 @runtime_checkable

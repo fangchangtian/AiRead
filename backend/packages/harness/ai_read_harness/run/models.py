@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import (
@@ -63,7 +64,14 @@ def run_deadline_at(started_at: datetime, seconds: float) -> datetime:
         raise ValueError("Run deadline outside datetime range") from error
 
 
+class RunDispatchMode(StrEnum):
+    DIRECT = "direct"
+    SCHEDULED = "scheduled"
+
+
 class RunRecord(Contract):
+    dispatch_mode: RunDispatchMode = RunDispatchMode.DIRECT
+    output_codec_version: Identifier | None = None
     run_id: Identifier
     workflow: WorkflowIdentity
     status: RunStatus
@@ -78,6 +86,11 @@ class RunRecord(Contract):
 
     @model_validator(mode="after")
     def check_snapshot(self) -> Self:
+        if (
+            self.dispatch_mode is RunDispatchMode.SCHEDULED
+            and self.output_codec_version is None
+        ):
+            raise ValueError("Scheduled Runs require durable output")
         started = self.started_at is not None
         if started != (self.last_attempt > 0):
             raise ValueError("First authorization and attempt number disagree")

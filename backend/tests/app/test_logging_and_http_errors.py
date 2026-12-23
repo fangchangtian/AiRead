@@ -8,15 +8,22 @@ import structlog
 from fastapi import FastAPI
 from structlog.testing import capture_logs
 
-from app.core.exceptions import Unauthorized
-from app.core.logging import configure_logging
-from app.gateway.http import install_api
+from app.shared.exceptions import Unauthorized
+from app.shared.http import install_api
+from app.shared.logging import configure_logging
 
 
 def test_shared_json_logging_and_redaction(monkeypatch, capsys):
     monkeypatch.setattr(logging.root, "handlers", [])
     monkeypatch.setattr(logging.root, "level", logging.root.level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access", "sqlalchemy.engine", "httpx", "httpcore"):
+    for name in (
+        "uvicorn",
+        "uvicorn.error",
+        "uvicorn.access",
+        "sqlalchemy.engine",
+        "httpx",
+        "httpcore",
+    ):
         logger = logging.getLogger(name)
         monkeypatch.setattr(logger, "handlers", [])
         for attribute in ("level", "propagate", "disabled"):
@@ -31,16 +38,21 @@ def test_shared_json_logging_and_redaction(monkeypatch, capsys):
                 "job_ready",
                 context={"authorization": "raw-secret", "question": "raw-question"},
                 url="https://s3.test/book?X-Amz-Signature=raw-signature",
-                note="adapter responsePayload: {\"arbitrary_field\": \"raw-response\"}\nraw-response-tail",
+                note='adapter responsePayload: {"arbitrary_field": "raw-response"}\nraw-response-tail',
             )
             try:
                 raise RuntimeError("raw-exception-content")
             except RuntimeError:
                 logging.getLogger("uvicorn.error").exception(
-                    "failure api_key=raw-api-key question=%s", "raw-question with raw-question-tail"
+                    "failure api_key=raw-api-key question=%s",
+                    "raw-question with raw-question-tail",
                 )
-            logging.getLogger("dependency").warning("decode failed: book_text: %s", "raw-book\nraw-book-tail")
-            logging.getLogger("dependency").warning("postgresql://demo:raw-password@db.test/db")
+            logging.getLogger("dependency").warning(
+                "decode failed: book_text: %s", "raw-book\nraw-book-tail"
+            )
+            logging.getLogger("dependency").warning(
+                "postgresql://demo:raw-password@db.test/db"
+            )
         logging.getLogger("business").debug("below-level")
         logging.getLogger("uvicorn.access").info("redundant access log")
     finally:
@@ -50,7 +62,9 @@ def test_shared_json_logging_and_redaction(monkeypatch, capsys):
 
     output = capsys.readouterr().out
     assert "raw-" not in output
-    business, server, book, database = [json.loads(line) for line in output.splitlines()]
+    business, server, book, database = [
+        json.loads(line) for line in output.splitlines()
+    ]
     assert business["event"] == "job_ready"
     assert server["event"] == "standard_log"
     assert server["message"] == "failure api_key=[REDACTED] question=[REDACTED]"
@@ -90,16 +104,28 @@ async def test_gateway_error_contract_and_request_log():
         ("GET", "/books/failure", 500, "INTERNAL_ERROR"),
     )
     with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            responses = await asyncio.gather(*(
-                client.request(method, path, headers={"X-Request-Id": f"req-{i}"})
-                for i, (method, path, _, _) in enumerate(cases)
-            ))
-            replaced = await client.get("/books/book-1", headers={"X-Request-Id": "x" * 129})
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            responses = await asyncio.gather(
+                *(
+                    client.request(method, path, headers={"X-Request-Id": f"req-{i}"})
+                    for i, (method, path, _, _) in enumerate(cases)
+                )
+            )
+            replaced = await client.get(
+                "/books/book-1", headers={"X-Request-Id": "x" * 129}
+            )
 
-    access = {event["request_id"]: event for event in logs if event["event"] == "http_request_completed"}
+    access = {
+        event["request_id"]: event
+        for event in logs
+        if event["event"] == "http_request_completed"
+    }
     assert len(access) == len(cases) + 1
-    for i, (response, (method, _, status, code)) in enumerate(zip(responses, cases, strict=True)):
+    for i, (response, (method, _, status, code)) in enumerate(
+        zip(responses, cases, strict=True)
+    ):
         request_id = f"req-{i}"
         assert response.status_code == status
         assert response.headers["X-Request-Id"] == request_id
@@ -115,12 +141,14 @@ async def test_gateway_error_contract_and_request_log():
     assert replaced.headers["X-Request-Id"].startswith("req_")
     assert access["req-0"]["route"] == "/books/{book_id}"
     assert access["req-3"]["route"] == "<unmatched>"
-    assert [event["request_id"] for event in logs if event["event"] == "http_request_failed"] == ["req-5"]
+    assert [
+        event["request_id"] for event in logs if event["event"] == "http_request_failed"
+    ] == ["req-5"]
 
 
 @pytest.mark.asyncio
 async def test_started_response_is_not_replaced():
-    from app.gateway.middleware.request_context import RequestContextMiddleware
+    from app.shared.request_context import RequestContextMiddleware
 
     async def stream(scope, receive, send):
         await send({"type": "http.response.start", "status": 200, "headers": []})
@@ -135,7 +163,9 @@ async def test_started_response_is_not_replaced():
         sent.append(message)
 
     with capture_logs() as logs, pytest.raises(RuntimeError):
-        await RequestContextMiddleware(stream)({"type": "http", "method": "GET", "headers": []}, receive, send)
+        await RequestContextMiddleware(stream)(
+            {"type": "http", "method": "GET", "headers": []}, receive, send
+        )
 
     assert [message["type"] for message in sent] == ["http.response.start"]
     assert logs[-1]["event"] == "http_request_completed"

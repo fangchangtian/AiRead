@@ -86,7 +86,7 @@ class ToolExecutionRecord(ToolExecutionIntent):
             raise ValueError("Retry forbidden")
         return self
 
-    def same_intent(self, other: Self) -> bool:
+    def same_intent(self, other: ToolExecutionIntent) -> bool:
         # Compare canonical JSON so false and 0 do not authorize reuse of each other.
         fields = {"run_id", "call_id", "decision_id", "step", "index", "tool_name",
                   "arguments", "idempotency_key", "retry_policy"}

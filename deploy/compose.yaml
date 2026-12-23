@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: reader
+      POSTGRES_DB: reader
+      POSTGRES_PASSWORD: ${READER_DB_PASSWORD:?set an alphanumeric database password}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "reader", "-d", "reader"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.reader
+    image: ai-read-local:744
+    environment:
+      APP_DATABASE_URL: postgresql://reader:${READER_DB_PASSWORD}@db/reader
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["python","-m","app.bootstrap.migrate"]
+  api:
+    image: ai-read-local:744
+    pull_policy: never
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      APP_DATABASE_URL: postgresql://reader:${READER_DB_PASSWORD}@db/reader
+      APP_HOST: 0.0.0.0
+      APP_BOOKS_ENABLED: "true"
+      APP_GUEST_ORIGIN: ${READER_ORIGIN:-http://127.0.0.1:8080}
+      APP_READING_MODEL: ${READER_MODEL:-disabled}
+      APP_DAILY_BUDGET_FEN: ${READER_DAILY_FEN:-0}
+      APP_CALL_RESERVE_FEN: ${READER_CALL_FEN:-0}
+      BOCHA_API_KEY: ${BOCHA_API_KEY:-}
+      DEEPSEEK_API_KEY: ${READER_API_KEY:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      retries: 10
+    mem_limit: 4g
+    security_opt: [no-new-privileges:true]
+  web:
+    image: nginx:alpine
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+    volumes:
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./reader.inc:/etc/nginx/reader.inc:ro
+    restart: unless-stopped
+volumes:
+  data:

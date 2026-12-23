@@ -5,10 +5,14 @@ from dataclasses import dataclass, field
 
 from ai_read_harness.agent.config import AgentConfig
 from ai_read_harness.agent.execution import ToolExecutionRequest
+from ai_read_harness.agent.identity import RecoveryIdentity
+from ai_read_harness.agent.runner import AgentBinding
+from ai_read_harness.checkpoints import CheckpointConflict, RecoveryResourceMissing
 from ai_read_harness.models import ModelAdapter, ModelRequest, ModelResponse
 from ai_read_harness.run.context import RunContext
-from ai_read_harness.tools import ToolExecutor, ToolResult
+from ai_read_harness.tools import ToolExecution, ToolExecutor, ToolResult
 from ai_read_harness.tools.repository import (
+    ToolBatchReader,
     ToolExecutionRepository,
     ToolRepositoryBinder,
 )
@@ -16,6 +20,7 @@ from ai_read_harness.workflows.context import WorkflowContext
 
 from .context import _Dispatch, _resolve_dispatch
 from .model_execution import invoke_model
+from .recovery import RecoveryFactory
 from .runtime import Runtime
 from .tool_execution import execute_tool
 
@@ -60,6 +65,22 @@ class RuntimeAgentExecution:
         await self.ensure_active()
         return response
 
+    async def _read_tools(self, call_ids: tuple[str, ...]) -> dict[str, ToolExecution]:
+        await self.ensure_active()
+        repo = self._tool_repository
+        if repo is None:
+            raise RecoveryResourceMissing("Cannot verify tool outcomes without storage")
+        if isinstance(repo, ToolBatchReader):
+            rows = await repo.get_many(call_ids)
+        else:
+            rows = {}
+            for key in call_ids:
+                item = await repo.get(key)
+                if item is not None:
+                    rows[key] = item
+        await self.ensure_active()
+        return rows
+
     async def execute_tool(
         self, executor: ToolExecutor, request: ToolExecutionRequest
     ) -> ToolResult:
@@ -81,6 +102,33 @@ class AgentExecutionFactory:
 
     def __init__(self, *, runtime: Runtime) -> None:
         self._issuer = runtime._issuer
+        self._recovery = RecoveryFactory(runtime=runtime)
+
+    async def open_agent(
+        self,
+        *,
+        context: WorkflowContext,
+        config: AgentConfig,
+        identity: RecoveryIdentity,
+    ) -> AgentBinding:
+        """Reserve the single Agent entry before yielding to concurrent children."""
+        dispatch = _resolve_dispatch(self._issuer, context)
+        if dispatch.agent_entered:
+            raise CheckpointConflict("Agent already entered in this Attempt")
+        dispatch.agent_entered = True
+        execution = await self.create(context=context, config=config)
+        recovery = await self._recovery.prepare_agent(
+            context=context, config=config, identity=identity
+        )
+        head = await recovery.checkpoints.load()
+        return AgentBinding(
+            execution=execution,
+            materials=recovery.materials,
+            had_snapshot=recovery.had_snapshot,
+            head=head,
+            writer=recovery.checkpoints,
+            read_tools=execution._read_tools,
+        )
 
     async def create(
         self, *, context: WorkflowContext, config: AgentConfig

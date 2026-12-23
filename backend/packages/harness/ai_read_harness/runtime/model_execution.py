@@ -2,9 +2,16 @@
 
 import asyncio
 from collections.abc import Callable
+from time import perf_counter
 
 from ai_read_harness.exceptions import RunControlError
-from ai_read_harness.models import ModelAdapter, ModelRequest, ModelResponse
+from ai_read_harness.models import (
+    ModelAdapter,
+    ModelRequest,
+    ModelResponse,
+    reported_token_total,
+)
+from ai_read_harness.observability.observer import emit
 from ai_read_harness.models.exceptions import LLMTimeoutError
 from ai_read_harness.run.deadline import effective_deadline
 from ai_read_harness.run.exceptions import RunRepositoryUnavailable
@@ -78,7 +85,10 @@ async def invoke_model(
         _ModelTextCallback(dispatch, timer, on_text) if on_text is not None else None
     )
 
+    started = None
+
     async def call() -> ModelResponse:
+        nonlocal started
         try:
             await dispatch.require_current().ensure_active()
             dispatch.require_current().check_local_active()
@@ -89,6 +99,13 @@ async def invoke_model(
             )
             assert deadline is not None
             timer.reschedule(deadline)
+            seconds = remaining(deadline)
+            if not seconds:
+                raise LLMTimeoutError("Model deadline reached before dispatch")
+            started = perf_counter()
+            emit("model_started")
+            # A synchronous log sink can consume time. Never send with a stale budget.
+            dispatch.require_current().check_local_active()
             seconds = remaining(deadline)
             if not seconds:
                 raise LLMTimeoutError("Model deadline reached before dispatch")
@@ -103,33 +120,51 @@ async def invoke_model(
             if callback is not None:
                 callback.close()
 
-    # Arm the caller's timeout only after the last authority check in the
-    # provider task. A provider suppressing cancellation cannot extend it.
-    try:
-        async with timer:
-            task = asyncio.create_task(call())
-            try:
-                signals = {task, control.stopped, dispatch.closed}
-                if callback is not None:
-                    signals.add(callback.failed)
-                await asyncio.wait(signals, return_when=asyncio.FIRST_COMPLETED)
-            finally:
-                if callback is not None:
-                    callback.close()
-                if not task.done():
-                    task.cancel()
-                detach(task)
-    except TimeoutError as error:
-        # Let asyncio distinguish an external cancellation from its own timer.
-        dispatch.require_current()._business_allowed()
-        raise LLMTimeoutError("Model invocation timed out") from error
+    async def coordinate() -> ModelResponse:
+        # Arm the caller's timeout only after the last authority check in the
+        # provider task. A provider suppressing cancellation cannot extend it.
+        try:
+            async with timer:
+                task = asyncio.create_task(call())
+                try:
+                    signals = {task, control.stopped, dispatch.closed}
+                    if callback is not None:
+                        signals.add(callback.failed)
+                    await asyncio.wait(signals, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    if callback is not None:
+                        callback.close()
+                    if not task.done():
+                        task.cancel()
+                    detach(task)
+        except TimeoutError as error:
+            # Let asyncio distinguish an external cancellation from its own timer.
+            dispatch.require_current()._business_allowed()
+            raise LLMTimeoutError("Model invocation timed out") from error
 
-    dispatch.require_current()._business_allowed()
-    if callback is not None and callback.failed.done():
-        raise callback.failed.result()
+        dispatch.require_current()._business_allowed()
+        if callback is not None and callback.failed.done():
+            raise callback.failed.result()
+        try:
+            return task.result()
+        except RunControlError:
+            raise
+        except TimeoutError as error:
+            raise LLMTimeoutError("Model adapter timed out") from error
+
     try:
-        return task.result()
-    except RunControlError:
+        response = await coordinate()
+    except (asyncio.CancelledError, RunControlError, RunRepositoryUnavailable):
+        if started is not None:
+            emit("model_interrupted", started=started)
         raise
-    except TimeoutError as error:
-        raise LLMTimeoutError("Model adapter timed out") from error
+    except Exception:
+        if started is not None:
+            emit("model_failed", started=started)
+        raise
+    emit(
+        "model_completed",
+        started=started,
+        reported_tokens=reported_token_total(response.usage),
+    )
+    return response

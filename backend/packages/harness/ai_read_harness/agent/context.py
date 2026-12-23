@@ -7,13 +7,18 @@ from ai_read_harness.models import ModelCapabilities, ModelMessage, ModelRequest
 from ai_read_harness.run.context import RunContext
 from ai_read_harness.tools.registry import ToolView
 
-from .config import AgentConfig
+from .config import AgentConfig, PolicyIdentity
 from .input import AgentInput
 from .state import AgentState, CommittedToolTurn, validate_state_invariants
 from .stopping import AgentStopReason, check_before_model
 
 
 class BeforeModelCheck(Protocol):
+    @property
+    def identity(self) -> PolicyIdentity:
+        """Stable behavior and settings, excluding credentials and live authorization."""
+        ...
+
     async def check(self, context: RunContext, request: ModelRequest) -> None: ...
 
 

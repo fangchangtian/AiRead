@@ -75,6 +75,8 @@ class OwnershipCheck(Contract):
 class WorkflowSucceeded(Contract):
     """Workflow returned, including an explicit None output."""
 
+    output_snapshot: str | None = None
+
 
 class WorkflowFailed(Contract):
     failure: RunFailure

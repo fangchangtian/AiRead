@@ -28,7 +28,7 @@ from ai_read_harness.tools.registry import (
     ToolView,
 )
 from ai_read_harness.tools.repository import (
-    ToolAttemptOutcome, ToolChangeNotifier, ToolExecutionRepository, ToolRepositoryBinder, ToolResolution, ToolVerifier,
+    ToolAttemptOutcome, ToolChangeNotifier, ToolExecutionRepository, ToolRecovery, ToolRepositoryBinder, ToolResolution, ToolVerifier,
 )
 
 __all__ = [
@@ -44,6 +44,7 @@ __all__ = [
     "ToolAttemptOutcome",
     "ToolExecutionConflict",
     "ToolExecutionIntent",
+    "ToolRecovery",
     "ToolRepositoryBinder",
     "ToolResolution",
     "ToolVerifier",

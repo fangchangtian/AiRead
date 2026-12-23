@@ -7,7 +7,7 @@
 - 所属阶段：阶段四
 - 优先级：High
 - 当前状态：开发与隔离 PostgreSQL 验收已完成。真实 DeepSeek 用量校准因缺少独立测试凭据阻塞。
-- 前置依赖：[TASK-004](../blocked/TASK-004-阶段三Model-Adapter.md) 的模型能力、输入计数和实际用量契约，以及 [TASK-008](../completed/TASK-008-阶段三Agent-Loop.md) 的运行预算。计数和预检接口可先行开发，独立 DeepSeek 测试凭据用于真实用量校准。[阶段四设计 §3.5](../../03_技术设计/architecture/阶段四上下文工程设计.md#35-token-budget)
+- 前置依赖：[TASK-004](../blocked/TASK-004-阶段三Model-Adapter.md) 的模型能力、输入计数和实际用量契约，以及 [TASK-008](../completed/TASK-008-阶段三Agent-Loop.md) 的运行预算。计数和预检接口可先行开发，独立 DeepSeek 测试凭据用于真实用量校准。阶段四设计 §3.5（旧方案已撤下）
 
 ## 2. 任务目标
 

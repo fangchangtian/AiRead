@@ -1,1 +1,1 @@
-"""Runtime assembly for the API and workers."""
+"""API, task runtime and migration assembly."""

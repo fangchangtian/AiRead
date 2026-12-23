@@ -5,6 +5,7 @@ from ai_read_harness.checkpoints import WorkflowIdentity
 
 from .context import WorkflowContext
 from .inputs import WorkflowInputCodec
+from .outputs import WorkflowOutputCodec
 
 InputT = TypeVar("InputT", contravariant=True)
 OutputT = TypeVar("OutputT", covariant=True)
@@ -28,7 +29,8 @@ class RecoverableWorkflow(
 
 
 class ResumableWorkflow(
-    RecoverableWorkflow[RecoverableInputT, OutputT], Protocol[RecoverableInputT, OutputT]
+    RecoverableWorkflow[RecoverableInputT, OutputT],
+    Protocol[RecoverableInputT, OutputT],
 ):
     """Explicit continuation from validated Workflow facts and original input."""
 
@@ -36,3 +38,17 @@ class ResumableWorkflow(
     async def resume(
         self, input: RecoverableInputT, *, context: WorkflowContext
     ) -> OutputT: ...
+
+
+StoredT = TypeVar("StoredT")
+
+
+class ScheduledWorkflow(
+    ResumableWorkflow[RecoverableInputT, StoredT], Protocol[RecoverableInputT, StoredT]
+):
+    @property
+    def output_codec(self) -> WorkflowOutputCodec[StoredT]: ...
+
+
+class WorkflowResolver(Protocol):
+    def resolve(self, identity: WorkflowIdentity) -> ScheduledWorkflow: ...

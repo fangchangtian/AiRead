@@ -1,1 +1,0 @@
-"""Book-scoped search adapters."""

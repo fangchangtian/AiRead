@@ -22,6 +22,7 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (path === '/books/workspace/identity') init = { ...init, headers: { 'X-Reader-Bootstrap': '1' } }
   let response: Response
   try {
     response = await fetch('/api/v1' + path, { credentials: 'same-origin', cache: 'no-store', ...init })

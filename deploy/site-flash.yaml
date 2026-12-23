@@ -1,0 +1,12 @@
+# Opt-in overlay for the competition IP site, after http-test.yaml.
+services:
+  api:
+    environment:
+      APP_READING_MODEL: site-flash
+      APP_DAILY_BUDGET_FEN: "500"
+      APP_CALL_RESERVE_FEN: "8"
+      DEEPSEEK_API_KEY: ""
+    secrets: [site_flash]
+secrets:
+  site_flash:
+    file: ../private/site_flash

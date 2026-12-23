@@ -9,7 +9,7 @@ from ai_read_harness.contracts import Contract, Identifier, JSONObject, Nonnegat
 from ai_read_harness.models import ModelAdapter, ModelRequest, ModelResponse
 from ai_read_harness.run.context import RunContext
 from ai_read_harness.run.control import ExecutionControl
-from ai_read_harness.tools import ToolExecutor
+from ai_read_harness.tools import PreparedToolCall, ToolExecutionIntent, ToolExecutor
 from ai_read_harness.tools.contracts import ToolResult
 from ai_read_harness.tools.identity import tool_execution_id
 
@@ -25,6 +25,23 @@ class ToolExecutionRequest(Contract):
 
     def call_id(self, run_id: Identifier) -> str:
         return tool_execution_id(run_id, self.step, self.index)
+
+    def intent(
+        self, run_id: Identifier, prepared: PreparedToolCall
+    ) -> ToolExecutionIntent:
+        """Use the same effective arguments and policy for registration and replay."""
+        call = prepared.call
+        return ToolExecutionIntent(
+            run_id=run_id,
+            call_id=call.call_id,
+            step=self.step,
+            index=self.index,
+            decision_id=self.decision_id,
+            tool_name=call.name,
+            arguments=call.arguments,
+            idempotency_key=call.call_id,
+            retry_policy=prepared.retry_policy,
+        )
 
 
 class AgentExecution(ExecutionControl, Protocol):

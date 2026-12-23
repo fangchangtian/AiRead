@@ -12,3 +12,12 @@ backend/.env.example
 /backend/packages/*/dist/
 /backend/packages/*/*.egg-info/
 /backend/*.log
+
+/deploy/.env*
+/deploy/*.pem
+/deploy/certs/
+
+# Independent experiment repo and frontend build/test outputs
+/sites/
+/frontend/dist-*/
+/frontend/test-results*/

@@ -1,16 +1,27 @@
 """Run storage ports. Each operation observes one consistent authority snapshot."""
 
-from datetime import timedelta
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ai_read_harness.checkpoints import WorkflowIdentity
 from ai_read_harness.contracts import Identifier
 
+if TYPE_CHECKING:
+    from ai_read_harness.workflows.inputs import EncodedWorkflowInput
+
 from .attempt import RunAttemptOutcome, RunAttemptRecord
-from .models import RunRecord
+from .models import RunDispatchMode, RunRecord
 from .operations import AcquireResult, OwnershipCheck, WorkflowOutcome
-from .ownership import ClaimedAttempt, RunOwnership
+from .ownership import RunOwnership
 from .result import RunFailure
+
+
+@runtime_checkable
+class UnleasedAttemptRetirement(Protocol):
+    """Local stores may fence a departing executor without a working clock."""
+
+    async def retire_unleased(self, ownership: RunOwnership) -> None:
+        """Invalidate only this exact unleased grant, never infer a Run outcome."""
+        ...
 
 
 @runtime_checkable
@@ -109,12 +120,28 @@ class RunRepository(Protocol):
         ...
 
 
-RunT_co = TypeVar("RunT_co", bound=ClaimedAttempt, covariant=True)
+@runtime_checkable
+class DispatchRepository(Protocol):
+    async def create_dispatch(
+        self,
+        *,
+        run_id: Identifier,
+        workflow: WorkflowIdentity,
+        effective_timeout_seconds: float | None,
+        encoded: "EncodedWorkflowInput | None",
+        dispatch_mode: RunDispatchMode,
+        output_codec_version: Identifier,
+        cancelled: bool = False,
+    ) -> RunRecord: ...
 
+    async def scheduled_ids(
+        self, *, after: Identifier | None, limit: int
+    ) -> tuple[Identifier, ...]: ...
 
-class RunClaimRepository(Protocol[RunT_co]):
-    """Existing scheduler-only polling port, independent of direct execution."""
+    async def settle_scheduled(self, run_id: Identifier) -> bool: ...
 
-    async def claim(
-        self, workflow: str, config_version: str, lease: timedelta
-    ) -> RunT_co | None: ...
+    async def scheduled_input_digest(self, run_id: Identifier) -> str: ...
+
+    async def scheduled_input_version(self, run_id: Identifier) -> Identifier: ...
+
+    async def load_output(self, run_id: Identifier) -> str | None: ...

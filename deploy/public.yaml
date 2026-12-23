@@ -1,0 +1,30 @@
+services:
+  db:
+    environment:
+      POSTGRES_USER: reader_admin
+      POSTGRES_PASSWORD: ${READER_ADMIN_PASSWORD:?separate admin password required}
+      READER_PASSWORD: ${READER_DB_PASSWORD:?set database password}
+    volumes:
+      - ./public-init.sql:/docker-entrypoint-initdb.d/01-reader.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "reader", "-d", "reader"]
+  api:
+    read_only: true
+    tmpfs: ["/tmp:size=256m,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    ulimits:
+      core: 0
+    environment:
+      APP_GUEST_STORAGE_MIB: ${READER_UPLOAD_MIB:-1024}
+      APP_READING_MODEL: disabled
+      DEEPSEEK_API_KEY: ""
+      APP_GUEST_ORIGIN: https://${READER_DOMAIN:?set READER_DOMAIN}
+  web:
+    ports: !override ["${READER_HTTPS_BIND:-443}:443"]
+    environment:
+      READER_DOMAIN: ${READER_DOMAIN:?set READER_DOMAIN}
+      NGINX_ENVSUBST_FILTER: "^READER_DOMAIN$"
+    volumes:
+      - ./tls.conf:/etc/nginx/templates/tls.conf.template:ro
+      - ${READER_CERT_DIR:?set READER_CERT_DIR}:/etc/reader-cert:ro

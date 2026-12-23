@@ -12,14 +12,15 @@ import pytest
     "agent.stopping",
     "agent.runner",
     "agent.state",
-    "agent.edges",
-    "agent.edges.routing",
-    "agent.nodes",
-    "agent.nodes.commit_turn",
-    "agent.nodes.model_node",
-    "agent.nodes.tool_node",
+    "agent.graph",
     "agent.strategies",
     "agent.strategies.react",
+    "agent.strategies.react.graph",
+    "agent.strategies.react.routing",
+    "agent.strategies.react.nodes",
+    "agent.strategies.react.nodes.commit_turn",
+    "agent.strategies.react.nodes.model_node",
+    "agent.strategies.react.nodes.tool_node",
 ])
 def test_agent_module_imports(module):
     import_module(f"ai_read_harness.{module}")

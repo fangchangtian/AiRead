@@ -29,6 +29,7 @@ class _Dispatch:
     closed: asyncio.Future[None]
 
     input_restored: bool = False
+    agent_entered: bool = False
 
     def check_active(self) -> None:
         self.require_current().check_local_active()

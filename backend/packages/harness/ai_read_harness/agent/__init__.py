@@ -1,6 +1,7 @@
 """Agent configuration, execution port, state and public outcomes."""
 
-from .config import AgentConfig, AgentLimits
+from .checkpoint import ModelOutcomeUnknown
+from .config import AgentConfig, AgentLimits, PolicyIdentity
 from .context import (
     BeforeModelCheck,
     build_context_call,
@@ -10,6 +11,8 @@ from .context import (
 )
 from .dependencies import AgentDependencies
 from .execution import AgentExecution, ToolExecutionRequest
+from .graph import AgentRuntimeContext, GraphDefinition
+from .identity import GraphIdentity
 from .input import AgentInput
 from .result import (
     AgentCompleted,
@@ -35,7 +38,12 @@ from .stopping import (
 
 __all__ = [
     "AgentRunner",
+    "ModelOutcomeUnknown",
+    "AgentRuntimeContext",
+    "GraphDefinition",
+    "GraphIdentity",
     "BeforeModelCheck",
+    "PolicyIdentity",
     "build_context_call",
     "check_prepared_request",
     "to_tool_interaction",

@@ -6,7 +6,7 @@
 - 所属模块：Tool Registry
 - 所属阶段：阶段三
 - 优先级：High
-- 前置依赖：TASK-002 的 `RunContext` 与 [Harness/App 分层约定](../../03_技术设计/architecture/Harness与App分层及运行机制设计.md)。与 [TASK-004](../blocked/TASK-004-阶段三Model-Adapter.md) 和 [TASK-007](TASK-007-阶段三Tool-Executor.md) 对齐工具描述和解析接口。
+- 前置依赖：TASK-002 的 `RunContext` 与 Harness/App 分层约定（旧方案已撤下）。与 [TASK-004](../blocked/TASK-004-阶段三Model-Adapter.md) 和 [TASK-007](TASK-007-阶段三Tool-Executor.md) 对齐工具描述和解析接口。
 - 当前状态：2026-12-08 实现与离线验收完成。
 
 ## 2. 任务目标

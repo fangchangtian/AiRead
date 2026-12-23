@@ -7,7 +7,7 @@ from ai_read_harness.exceptions import ExecutionTimeoutError, ToolExecutionError
 from ai_read_harness.run.context import RunContext
 from ai_read_harness.run.exceptions import RunCancellationRequested, RunOwnershipLost
 from ai_read_harness.tools import (
-    InvalidToolDefinition, ToolBinding, ToolCallRejected, ToolExecutor, ToolRegistry, ToolTimedOut,
+    InvalidToolDefinition, ToolBinding, ToolCallRejected, ToolEffect, ToolExecutor, ToolRegistry, ToolTimedOut,
 )
 
 
@@ -17,7 +17,7 @@ def binding(handler, **options):
         "input_schema": {
             "type": "object", "properties": {"term": {"type": "string"}}, "required": ["term"],
         },
-        "handler": handler,
+        "handler": handler, "effect": ToolEffect.PURE,
     } | options))
 
 

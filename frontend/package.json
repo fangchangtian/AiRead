@@ -12,10 +12,9 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "powershell -NoProfile -File tests/workspace.ps1"
   },
   "dependencies": {
-    "marked": "^17.0.6",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.9.6"

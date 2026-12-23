@@ -8,7 +8,7 @@
 - 优先级：High
 - 当前状态：实现完成。Windows 离线模型回归和隔离 PostgreSQL 的双执行后端、阅读入口及接管验证已通过。
 - 前置依赖：[TASK-005](TASK-005-阶段三Prompt-Builder.md) 的请求契约、[TASK-008](TASK-008-阶段三Agent-Loop.md) 的模型与工具步骤边界，以及现有阅读授权、单书检索和 Run checkpoint。[TASK-010](../in_progress/TASK-010-LangGraph编排迁移与流式恢复.md) 提供图执行与接管入口。
-- 设计依据：[上下文收集与执行架构](../../03_技术设计/architecture/上下文收集与执行架构.md) · [阶段四详细设计](../../03_技术设计/architecture/阶段四上下文工程设计.md)
+- 设计依据：上下文收集与执行架构（旧方案已撤下） · 阶段四详细设计（旧方案已撤下）
 
 ## 2. 任务目标
 

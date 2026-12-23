@@ -19,12 +19,12 @@
 
 ## TASK-014 上下文压缩
 
-- 阅读 token 路径预算不足时尝试 `ExtractiveSummary`，摘要由已提交旧轮次提取，关联 `turn_id` 和覆盖边界。同步入口和 Run Worker 均通过长历史、引用校验与纠错测试。[压缩架构](../03_技术设计/architecture/上下文压缩架构.md)
+- 阅读 token 路径预算不足时尝试 `ExtractiveSummary`，摘要由已提交旧轮次提取，关联 `turn_id` 和覆盖边界。同步入口和 Run Worker 均通过长历史、引用校验与纠错测试。压缩架构（旧方案已撤下）
 - 两个 Agent 执行后端通过工具绑定的 `context_output_fields` 控制可选字段投影。最新工具组及原始工具结果可继续完整读取。隔离 PostgreSQL 回归 374 项通过、6 项跳过、2 项排除。[TASK-014 验收及命令](../02_任务管理/completed/TASK-014-阶段四上下文压缩.md)
 
 ## TASK-013 逐轮上下文构建
 
-- 通用 Agent 的候选写入由 `AgentLoop.context_writers` 显式装配。新策略在请求组装后保护定稿内容，旧钩子继续支持追加内容及调整输出预留。两个执行后端复用发送前校验。[混合写入设计](../03_技术设计/architecture/上下文混合写入模式设计.md)
+- 通用 Agent 的候选写入由 `AgentLoop.context_writers` 显式装配。新策略在请求组装后保护定稿内容，旧钩子继续支持追加内容及调整输出预留。两个执行后端复用发送前校验。混合写入设计（旧方案已撤下）
 - 同步阅读和 Run Worker 使用 `bind_reading_callbacks`，由 `READING_CONTEXT_TOKEN_SELECTION_ENABLED` 切换选择策略。已知模型窗口仍执行最终检查。隔离 PostgreSQL 全量回归 368 项通过、6 项跳过、2 项排除。[TASK-013 验收和复跑命令](../02_任务管理/completed/TASK-013-阶段四上下文构建.md)
 
 ## TASK-012 上下文选择
@@ -34,7 +34,7 @@
 
 ## TASK-011 上下文收集与执行
 
-- `ContextStrategy` 返回包含输入、输出及可选失败策略的 `ProviderStep`。`ContextStore` 向下游提供调用内候选、来源状态及已提交工具组。旧 `SelectContext` 继续可用。 [架构与目录](../03_技术设计/architecture/上下文收集与执行架构.md)
+- `ContextStrategy` 返回包含输入、输出及可选失败策略的 `ProviderStep`。`ContextStore` 向下游提供调用内候选、来源状态及已提交工具组。旧 `SelectContext` 继续可用。 架构与目录（旧方案已撤下）
 - 通用 Agent 两个执行后端与阅读同步、异步入口均已通过隔离验收。阶段四下游可以复用当前候选契约继续交付。 [TASK-011 验收及命令](../02_任务管理/completed/TASK-011-阶段四上下文收集.md)
 
 ## 2026-12-08 Middleware Engine

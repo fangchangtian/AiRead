@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 if TYPE_CHECKING:
     from ai_read_harness.run.context import RunContext
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 from psycopg import AsyncCursor, Error, sql
 from psycopg.rows import dict_row, tuple_row
 
-from ai_read_harness.checkpoints import WorkflowIdentity
+from ai_read_harness.checkpoints import RecoveryResourceMissing, WorkflowIdentity
 from ai_read_harness.contracts import Identifier
 from ai_read_harness.run.attempt import RunAttemptOutcome, RunAttemptRecord
 from ai_read_harness.run.exceptions import (
@@ -24,7 +25,7 @@ from ai_read_harness.run.exceptions import (
     RunRepositoryUnavailable,
 )
 from ai_read_harness.run.lifecycle import RunStatus
-from ai_read_harness.run.models import RunRecord
+from ai_read_harness.run.models import RunDispatchMode, RunRecord
 from ai_read_harness.run.ownership import RunOwnership
 from ai_read_harness.run.result import RunFailure
 from ai_read_harness.workflows.inputs import EncodedWorkflowInput, WorkflowInputSnapshot
@@ -39,6 +40,7 @@ def _record(row: dict) -> RunRecord:
     )
     code, message = row.pop("failure_code"), row.pop("failure_message")
     failure = RunFailure(code=code, message=message) if code is not None else None
+    row["dispatch_mode"] = RunDispatchMode(row["dispatch_mode"])
     return RunRecord(
         workflow=workflow, status=RunStatus(row.pop("status")), failure=failure, **row
     )
@@ -51,6 +53,12 @@ class PostgresRunRepository(_RunOperations):
         self._store = store
         self._runs = sql.Identifier(store.schema, "runs")
         self._attempts = sql.Identifier(store.schema, "run_attempts")
+
+    async def recover_tool_attempts(self, ownership: RunOwnership) -> frozenset[UUID]:
+        from .tools import PostgresToolExecutionRepository, _Tables
+
+        tools = PostgresToolExecutionRepository(_Tables(self), ownership)
+        return await tools.recover_inherited()
 
     async def bind_tools(
         self, ownership: RunOwnership, *, max_parallel_tools: int
@@ -106,34 +114,45 @@ class PostgresRunRepository(_RunOperations):
         workflow: WorkflowIdentity,
         effective_timeout_seconds: float | None,
         encoded: EncodedWorkflowInput | None,
+        dispatch_mode: RunDispatchMode = RunDispatchMode.DIRECT,
+        output_codec_version: Identifier | None = None,
+        cancelled: bool = False,
     ) -> RunRecord:
         async with self._transaction() as cur:
+            now = await self._store.authority_now(cur)
             record = RunRecord(
                 run_id=run_id,
                 workflow=workflow,
-                status=RunStatus.QUEUED,
+                status=RunStatus.CANCELLED if cancelled else RunStatus.QUEUED,
+                dispatch_mode=dispatch_mode,
+                output_codec_version=output_codec_version,
                 last_attempt=0,
-                created_at=await self._store.authority_now(cur),
+                created_at=now,
                 started_at=None,
-                ended_at=None,
+                ended_at=now if cancelled else None,
                 effective_timeout_seconds=effective_timeout_seconds,
                 deadline_at=None,
-                cancel_requested_at=None,
+                cancel_requested_at=now if cancelled else None,
                 failure=None,
             )
             await cur.execute(
                 sql.SQL("""
                 INSERT INTO {} (run_id, workflow_name, workflow_version, status,
-                                created_at, effective_timeout_seconds)
-                VALUES (%s, %s, %s, 'queued', %s, %s)
+                                created_at, effective_timeout_seconds, dispatch_mode, output_codec_version, ended_at, cancel_requested_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (run_id) DO NOTHING
             """).format(self._runs),
                 (
                     run_id,
                     workflow.name,
                     workflow.version,
+                    record.status.value,
                     record.created_at,
                     effective_timeout_seconds,
+                    dispatch_mode.value,
+                    output_codec_version,
+                    record.ended_at,
+                    record.cancel_requested_at,
                 ),
             )
             if cur.rowcount != 1:
@@ -149,6 +168,54 @@ class PostgresRunRepository(_RunOperations):
                 if cur.rowcount != 1:
                     raise RunRepositoryUnavailable("Workflow input not stored")
             return record
+
+    async def scheduled_ids(
+        self, *, after: Identifier | None, limit: int
+    ) -> tuple[Identifier, ...]:
+        async with self._transaction() as cur:
+            await cur.execute(
+                sql.SQL("""
+                SELECT r.run_id FROM {} r
+                WHERE r.dispatch_mode='scheduled' AND r.status IN ('queued','running')
+                  AND (%s::text IS NULL OR r.run_id > %s)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM {} a WHERE a.run_id=r.run_id AND a.ended_at IS NULL
+                      AND (a.lease_until IS NULL OR a.lease_until > %s))
+                ORDER BY r.run_id LIMIT %s
+            """).format(self._runs, self._attempts),
+                (after, after, await self._store.authority_now(cur), limit),
+            )
+            return tuple(row[0] for row in await cur.fetchall())
+
+    async def scheduled_input_version(self, run_id: Identifier) -> Identifier:
+        return (await self._scheduled_input(run_id)).codec_version
+
+    async def scheduled_input_digest(self, run_id: Identifier) -> str:
+        return (await self._scheduled_input(run_id)).content_digest
+
+    async def _scheduled_input(self, run_id: Identifier) -> WorkflowInputSnapshot:
+        async with self._transaction() as cur:
+            await cur.execute(
+                sql.SQL("SELECT snapshot::text FROM {} WHERE run_id=%s").format(
+                    sql.Identifier(self._store.schema, "workflow_inputs")
+                ),
+                (run_id,),
+            )
+            row = await cur.fetchone()
+            if row is None:
+                raise RecoveryResourceMissing("Missing scheduled input")
+            return WorkflowInputSnapshot.read(row[0], run_id=run_id)
+
+    async def load_output(self, run_id: Identifier) -> str | None:
+        async with self._transaction() as cur:
+            await cur.execute(
+                sql.SQL(
+                    "SELECT output_snapshot::text FROM {} WHERE run_id=%s AND status='completed'"
+                ).format(self._runs),
+                (run_id,),
+            )
+            row = await cur.fetchone()
+            return row[0] if row else None
 
     async def load_workflow_input(
         self, ownership: RunOwnership
@@ -177,7 +244,7 @@ class PostgresRunRepository(_RunOperations):
         cur.row_factory = dict_row
         await cur.execute(
             sql.SQL("""
-            SELECT run_id, workflow_name, workflow_version, status, last_attempt,
+            SELECT run_id, workflow_name, workflow_version, status, last_attempt, dispatch_mode, output_codec_version,
                    created_at, started_at, ended_at, effective_timeout_seconds, deadline_at,
                    cancel_requested_at, failure_code, failure_message
             FROM {} WHERE run_id = %s {}
@@ -266,7 +333,7 @@ class PostgresRunRepository(_RunOperations):
             await cur.execute(
                 sql.SQL("""
                 UPDATE {} SET status=%s, last_attempt=%s, started_at=%s, ended_at=%s,
-                    deadline_at=%s, cancel_requested_at=%s, failure_code=%s, failure_message=%s
+                    deadline_at=%s, cancel_requested_at=%s, failure_code=%s, failure_message=%s, output_snapshot=%s::json
                 WHERE run_id=%s
             """).format(self._runs),
                 (
@@ -278,6 +345,7 @@ class PostgresRunRepository(_RunOperations):
                     run.cancel_requested_at,
                     run.failure.code if run.failure else None,
                     run.failure.message if run.failure else None,
+                    after.output_snapshot,
                     run.run_id,
                 ),
             )

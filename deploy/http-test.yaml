@@ -1,0 +1,53 @@
+# Temporary IP-only trial. Use an empty project and the reviewed local runtime image.
+services:
+  db:
+    environment:
+      POSTGRES_USER: reader_admin
+      POSTGRES_PASSWORD: ${READER_ADMIN_PASSWORD:?separate admin password required}
+      READER_PASSWORD: ${READER_DB_PASSWORD:?set database password}
+    volumes:
+      - ./public-init.sql:/docker-entrypoint-initdb.d/01-reader.sql:ro
+    command: ["postgres", "-c", "shared_buffers=48MB", "-c", "work_mem=2MB", "-c", "max_connections=40", "-c", "maintenance_work_mem=32MB", "-c", "max_parallel_workers_per_gather=0"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "reader", "-d", "reader"]
+    mem_limit: 320m
+    memswap_limit: 512m
+    logging: &log
+      driver: local
+      options: {max-size: "5m", max-file: "2"}
+  migrate:
+    volumes: ["../backend/app:/srv/app:ro"]
+    mem_limit: 320m
+    logging: *log
+  api:
+    volumes: ["../backend/app:/srv/app:ro"]
+    environment:
+      APP_HTTP_IP_TEST: "true"
+      APP_GUEST_ORIGIN: http://${READER_IP:?set READER_IP}
+      APP_GUEST_STORAGE_MIB: "512"
+      APP_READING_MODEL: disabled
+      DEEPSEEK_API_KEY: ""
+      MALLOC_ARENA_MAX: "2"
+      OMP_NUM_THREADS: "1"
+    read_only: true
+    tmpfs: ["/tmp:size=96m,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    pids_limit: 96
+    mem_limit: 704m
+    memswap_limit: 1100m
+    cpus: 1.3
+    ulimits:
+      core: 0
+    logging: *log
+  web:
+    ports: !override ["80:80"]
+    environment:
+      READER_IP: ${READER_IP:?set READER_IP}
+      NGINX_ENVSUBST_FILTER: "^READER_IP$"
+    volumes: !override
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./http-test.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./reader.inc:/etc/nginx/reader.inc:ro
+    mem_limit: 96m
+    memswap_limit: 128m
+    logging: *log

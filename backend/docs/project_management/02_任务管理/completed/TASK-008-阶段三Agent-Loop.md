@@ -7,7 +7,7 @@
 - 所属阶段：阶段三
 - 优先级：High
 - 当前状态：2026-12-08 实现与隔离 PostgreSQL 验收完成。
-- 前置依赖：[TASK-002](TASK-002-阶段二Run生命周期与执行基础.md) 的生命周期与 checkpoint，[TASK-003](../todo/TASK-003-Run调度独立化与可靠投递.md) 的执行尝试和租约边界，TASK-004 至 TASK-007 的组件接口。模型与工具前置钩子供 [TASK-009](TASK-009-阶段三Middleware-Engine.md) 接入。
+- 前置依赖：[TASK-002](TASK-002-阶段二Run生命周期与执行基础.md) 的生命周期与 checkpoint，TASK-003（旧方案已撤下） 的执行尝试和租约边界，TASK-004 至 TASK-007 的组件接口。模型与工具前置钩子供 [TASK-009](TASK-009-阶段三Middleware-Engine.md) 接入。
 
 ## 2. 任务目标
 

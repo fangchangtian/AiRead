@@ -9,6 +9,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     server: {
       proxy: {
         '/api/v1': {
+          rewrite: path => path.replace(/^\/api\/v1/, ''),
           target: env.API_TARGET || 'http://127.0.0.1:8000',
           headers: env.DEV_USER_ID ? { 'X-User-Id': env.DEV_USER_ID } : undefined,
         },

@@ -1,5 +1,0 @@
-llm:
-  chat_model: deepseek-v4-flash
-runtime:
-  turn_timeout_seconds: 45
-  middleware: [telemetry]

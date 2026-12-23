@@ -3,10 +3,13 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Never
 
 from ai_read_harness.agent.execution import ToolExecutionRequest
 from ai_read_harness.contracts import same_contracts
+from ai_read_harness.events.progress import EventType
+from ai_read_harness.observability.observer import emit
 from ai_read_harness.exceptions import (
     ExecutionTimeoutError,
     RunControlError,
@@ -19,7 +22,6 @@ from ai_read_harness.tools import (
     ToolCallCancelled,
     ToolCallRejected,
     ToolChangeNotifier,
-    ToolEffect,
     ToolExecution,
     ToolExecutionConflict,
     ToolExecutionIntent,
@@ -39,7 +41,21 @@ from .cancellation import bounded, detach, WaitExpired
 from .context import _Dispatch
 
 _SETTLED = (Status.SUCCEEDED, Status.FAILED)
-_ALLOWED_EFFECTS = (ToolEffect.PURE, ToolEffect.READ_ONLY)
+
+
+def _observe(
+    event: EventType, item: ToolExecution, *, started: float | None = None
+) -> None:
+    record = item.record
+    emit(
+        event,
+        step=record.step,
+        decision_id=record.decision_id,
+        tool_name=record.tool_name,
+        call_id=record.call_id,
+        attempt_no=item.latest.attempt_no if item.latest else None,
+        started=started,
+    )
 
 
 async def execute_tool(
@@ -61,22 +77,8 @@ async def execute_tool(
     prepared = executor.prepare(
         call_id=call_id, name=request.name, arguments=request.arguments
     )
-    if prepared.effect not in _ALLOWED_EFFECTS:
-        raise ToolCallRejected(
-            call_id, "Tool effect is not permitted", reason="TOOL_EFFECT_DENIED"
-        )
-    call = prepared.call
-    intent = ToolExecutionIntent(
-        run_id=context.run_id,
-        call_id=call_id,
-        step=request.step,
-        index=request.index,
-        decision_id=request.decision_id,
-        tool_name=call.name,
-        arguments=call.arguments,
-        idempotency_key=call_id,
-        retry_policy=prepared.retry_policy,
-    )
+    prepared.require_allowed_effect()
+    intent = request.intent(context.run_id, prepared)
     operation = _ToolOperation(dispatch, repository, limit, intent)
     task = asyncio.create_task(operation.run(executor, prepared))
     try:
@@ -127,6 +129,17 @@ class _ToolOperation:
                 pass
         await asyncio.sleep(delay)
 
+    async def _reconcile(self, item: ToolExecution) -> None:
+        # Consume the takeover check once, only for the same still-unknown
+        # attempt. Later requests may consult newly available evidence.
+        assert item.latest is not None
+        checked = self.dispatch.require_current().unverified_tools
+        if item.latest.attempt_id in checked:
+            checked.remove(item.latest.attempt_id)
+            raise ToolOutcomeUnknown(call_id=item.record.call_id)
+        _observe("tool_reconciling", item)
+        await self.repo.reconcile(item)
+
     async def _capacity(self) -> bool:
         """Return True to reread immediately, False to wait for a running sibling."""
         current_attempt = self.dispatch.context.run_context.attempt
@@ -148,7 +161,7 @@ class _ToolOperation:
             return False
         for item in unknown:
             try:
-                await self.repo.reconcile(item)
+                await self._reconcile(item)
                 return True
             except ToolOutcomeUnknown:
                 continue
@@ -165,6 +178,7 @@ class _ToolOperation:
     ) -> ToolResult:
         self._check()
         registered = await self.repo.register(self.intent)
+        waiting = False
         while True:
             await self._active()
             version = None
@@ -184,13 +198,18 @@ class _ToolOperation:
                 raise ToolExecutionConflict("Tool identity changed after registration")
             state = current.record.status
             if state in _SETTLED:
+                _observe("tool_reused", current)
                 return current.record.to_tool_result()
             if state is Status.CANCELLED:
                 raise ToolCallCancelled(self.intent.call_id)
             active = None
             try:
                 if state is Status.UNKNOWN:
-                    await self.repo.reconcile(current)
+                    try:
+                        await self._reconcile(current)
+                    except ToolOutcomeUnknown:
+                        _observe("tool_unknown", current)
+                        raise
                     continue
                 if state is Status.RUNNING:
                     assert current.latest is not None
@@ -211,6 +230,9 @@ class _ToolOperation:
                 continue
             if active is not None:
                 return await self._invoke(active, executor, prepared)
+            if not waiting:
+                _observe("tool_waiting", current)
+                waiting = True
             await self._wait(version)
 
     async def _claim(self, current: ToolExecution) -> ToolExecution | None:
@@ -308,16 +330,29 @@ class _ToolOperation:
         self, active: ToolExecution, executor: ToolExecutor, prepared: PreparedToolCall
     ) -> ToolResult:
         entered = False
+        started = None
 
         async def before_dispatch() -> None:
-            nonlocal entered
+            nonlocal entered, started
             await self._active()
+            started = perf_counter()
+            _observe("tool_started", active)
+            self._check()
             entered = True
 
         try:
-            return await self._execute_and_settle(
+            result = await self._execute_and_settle(
                 active, executor, prepared, before_dispatch
             )
+            _observe(
+                "tool_failed" if result.error_code else "tool_completed",
+                active,
+                started=started,
+            )
+            return result
+        except (ToolOutcomeUnknown, ToolSettlementUnconfirmed):
+            _observe("tool_unknown", active, started=started)
+            raise
         except asyncio.CancelledError:
             # A caller may cancel only this operation while its Run stays active.
             # A revoked owner must leave recovery to its successor.

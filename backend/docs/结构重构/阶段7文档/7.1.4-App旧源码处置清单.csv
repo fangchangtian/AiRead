@@ -1,0 +1,119 @@
+旧路径,处置建议,目标职责位置,退出旧路径前的验证,Git基线Blob
+app/__init__.py,重建包入口,app,无导入副作用,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+app/bootstrap/__init__.py,重建装配,bootstrap + main.py,启动关闭和依赖边界通过,b181a1b9635af905ef1094ad627548ff9c51e3f6
+app/bootstrap/api.py,重建装配,bootstrap + main.py,启动关闭和依赖边界通过,455b3d8e13ca9c2b3fa465e387437a47898cf897
+app/bootstrap/reading.py,重建装配,bootstrap + main.py,启动关闭和依赖边界通过,4b46c7c54c7a06a8678f918a055ba6b6d3ccb1c1
+app/bootstrap/registry.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,82792e765d76f90764ff2591bcd8a108f02c0d39
+app/bootstrap/retrieval.py,提取检索能力,books + bootstrap,权限、索引和召回回归,0d2925bccd5e4cebc6cd4a77e691c4862dd29b03
+app/bootstrap/run_dispatch.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,5a8c5fbfb937c6bdc783fb8fd332e47a6f6f2405
+app/bootstrap/run_worker.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,df1599d38852d94780b19dba3ab349b4fb954a58
+app/bootstrap/worker.py,选择复用,books + bootstrap,文档导入、重启和索引回归,beaae535abd6ea0d0f6a2000e6b861e343948f85
+app/core/__init__.py,选择复用,shared,通用能力无业务依赖,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+app/core/exceptions.py,选择复用,shared,通用能力无业务依赖,bfa54fb10be3954794dd90aaeb882b0ea4ca978a
+app/core/ids.py,选择复用,shared,通用能力无业务依赖,96e3a2cfa704b6c5f2bdf65a1bbdf86270c83461
+app/core/logging.py,选择复用,shared,通用能力无业务依赖,427fc5d0c7bce0b8ac2928b143c18416687c9b13
+app/core/settings.py,重组,config,配置加载和敏感信息保护通过,7401c28485416122b0d0d76935133f3b733143b6
+app/gateway/__init__.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,2262225f257e8eaf7ee4a78da6c32adee0484706
+app/gateway/auth.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,31ae2130850877879490ab9e6a65361eb6b41f4e
+app/gateway/dependencies.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,9f8dd3ac6c0414a35dc4d76b97d9875f934eb7e8
+app/gateway/http.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,f52d7ddf2de913dd42a09d91bf671d86aaeb52d2
+app/gateway/middleware/__init__.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,2ed331a176bb0250b57955e1cc8b2f53df8e1237
+app/gateway/middleware/request_context.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,0e80d2fd46f9917f95b8ad6119610e84419196f4
+app/gateway/routers/__init__.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,49b6c4ab2cb313aeb116c29aae832f69cb511f6c
+app/gateway/routers/books.py,迁移接口,对应业务包,路由、授权和响应契约回归,39f1406635ce662dd3c92e7ad9f518b9c1028578
+app/gateway/routers/notes.py,迁移接口,对应业务包,路由、授权和响应契约回归,ef1ff3103ad8b65d7fa429ce2786b5cd5a56b8b0
+app/gateway/routers/reading.py,迁移接口,对应业务包,路由、授权和响应契约回归,ec4da33593871595adb737295cb5d1c15ebcaf49
+app/gateway/routers/runs.py,重写,tasks,前端受理和重连回归,a9f06df096ac3279dfe497529ea8276bc4c8d813
+app/gateway/schemas/__init__.py,拆分,shared + bootstrap,认证、错误响应和请求标识回归,5c065469ec571709fa41ea8f3d9d5c3ef908d7d7
+app/gateway/schemas/books.py,迁移接口,对应业务包,路由、授权和响应契约回归,46a51973d75b72832f974b6f9acfbec8bebe633e
+app/gateway/schemas/reading.py,迁移接口,对应业务包,路由、授权和响应契约回归,33b8ca8f420de6c9eeccb8c1a111671ac2f517fb
+app/infra/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+app/infra/checkpointer/__init__.py,隔离提取,离线历史迁移,完整轮次、分支和笔记核对通过,f06fd2a99727e5b5083006e4a1b503e5fe9e2f51
+app/infra/checkpointer/postgres.py,隔离提取,离线历史迁移,完整轮次、分支和笔记核对通过,de18c1bf8be1fbfdba4642c76084a30462518ac6
+app/infra/checkpointer/run_saver.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,421a48f4ea3a4a6860e4c48592c353515887e26d
+app/infra/database/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,38cd2807d9e015ee7e579ced1983e08e8f12ff26
+app/infra/database/models.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,0c22d6c72ac7289fb4740850fc44db0fdc867a50
+app/infra/database/session.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,6cf30eaf6a2bafa81da33ab3cbb3fe29b14779b8
+app/infra/embedding/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,3d8b8ccece96c5d80b1a8a4625090993468171d0
+app/infra/embedding/dashscope.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,e723d4c06441830c9f1beb319d2712783be168ba
+app/infra/llm/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,34f1a907e6b4e26d87673e33bf4d3b9327fb3cf6
+app/infra/llm/deepseek.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,f226f2470047dcc6ea7fda39385091b9a5237d8e
+app/infra/observability/__init__.py,重写观察适配,infrastructure,Observer 故障隔离和脱敏通过,6b4eeaa96d4a0c9bb0c7f2544edf9edce11cb209
+app/infra/observability/langfuse.py,重写观察适配,infrastructure,Observer 故障隔离和脱敏通过,50959aa5709e6daad86d90a6c38b4ff684585630
+app/infra/parsing/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,4928e5e13c566837ba7b28e36beb66a6ece45d2c
+app/infra/parsing/mineru.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,72a602b92804957419a4c67255b52e628f0733eb
+app/infra/queue/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,4b3ffd711d835fc7d93b92e3e67e77994a14638b
+app/infra/queue/factory.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,0e9acf7ef5c259362864398b5583f7b603f9a2e4
+app/infra/queue/memory.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,3778c5ff6e2ab8109bc5ccc527033db0a5791956
+app/infra/queue/redis_stream.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,681a9c60487241b577c8ce61491ae9a884af12a2
+app/infra/queue/run_stream.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,63ab8c9c7af14aa842eaee112c3f4d42237b77ef
+app/infra/queue/stream_consumer.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,9641c9629396ae4d5cc25bc06fbfbbb958c3226f
+app/infra/rerank/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,c20245f724e2cc3b6bda63aadca7dcde25243ffb
+app/infra/rerank/dashscope.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,40cea03c8bcd6e70d8ddf8637c54ba87f0bd24f2
+app/infra/rerank/factory.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,122df6db936512ec66a740bee27dc066283941d4
+app/infra/retrieval/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,455e5d1fc9b29ac4ea9291f8bfa1e8c3659403c5
+app/infra/retrieval/keyword.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,1865496c375fee25a499dd67c89a868c16ae9b82
+app/infra/retrieval/vector.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,38132cbf0dcf4cbc3fec08670c82f9afa4b17538
+app/infra/storage/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,2d5a111bfed84fd283d4b4fec3a43f93140993d5
+app/infra/storage/factory.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,6c5a8e598f6ccde4e1c8fbbc0421dfefeb52e24c
+app/infra/storage/local_text.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,1478300b97ee99139ef354a587898ca3bf1e9623
+app/infra/storage/memory.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,a53a469c5faaf57013be1df1969969940e6763a4
+app/infra/storage/s3.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,b0d0d4d9051fb7bd0773a3a890ffb9a13ff89bea
+app/infra/vector/__init__.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,da04a370e47d50d65755dc3b03908d76cfa18554
+app/infra/vector/init_collection.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,3290c0524b7eea32aa6c09b517a92e459c6fda4c
+app/infra/vector/milvus.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,c7c67435a31e83e4a9d1c4ffe9646404bffd2852
+app/infra/vector/notes.py,选择复用,infrastructure,适配契约、资源关闭和业务隔离通过,905f34f2620aa6f3d09465adc7de233a16270a50
+app/infra/web_search/__init__.py,暂不启用,待独立评估,默认无联网工具且无外发,60f8552e471cc3702c8a915b6f4909c541bbc939
+app/infra/web_search/tavily.py,暂不启用,待独立评估,默认无联网工具且无外发,8ddd91bf7ce2a71cfcb35652c6f2c06d3b6b4304
+app/main.py,重建装配,bootstrap + main.py,启动关闭和依赖边界通过,8d7019200fb8668df3bce873bf8d8acad2d49f86
+app/modules/__init__.py,取消旧层级,各业务包,无旧模块依赖,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+app/modules/books/__init__.py,选择复用,books + bootstrap,文档导入、重启和索引回归,c9058004d39bc8e6ed770252dd9426d22b63cd25
+app/modules/books/constants.py,选择复用,books + bootstrap,文档导入、重启和索引回归,64cde5c00c84fb988f1019677c8bf045538bfe97
+app/modules/books/enums.py,选择复用,books + bootstrap,文档导入、重启和索引回归,8e5249d9fb06031505448ce0c5dcbd893679b649
+app/modules/books/exceptions.py,选择复用,books + bootstrap,文档导入、重启和索引回归,108ae0ef8670ca020cb5798694eb443f8d8b1209
+app/modules/books/indexing.py,选择复用,books + bootstrap,文档导入、重启和索引回归,8527ae73ba48eca133aae003c5639a76be9e14cd
+app/modules/books/models.py,选择复用,books + bootstrap,文档导入、重启和索引回归,fe6b9a0a8b4633d4cd128961bd3a915cc46018ce
+app/modules/books/ports.py,选择复用,books + bootstrap,文档导入、重启和索引回归,7d7b2c2960c1a815ed8663d8c6926777e762cdb6
+app/modules/books/repository.py,选择复用,books + bootstrap,文档导入、重启和索引回归,c8a788b3a782c112e3b0098e95420dbb62611f3e
+app/modules/books/schemas.py,选择复用,books + bootstrap,文档导入、重启和索引回归,2586446c11f6a14ede8f86b73fe53ae740f4b880
+app/modules/books/service.py,选择复用,books + bootstrap,文档导入、重启和索引回归,8a4b024e82c6016fafa2fc278b49d9c100f190ad
+app/modules/books/worker.py,选择复用,books + bootstrap,文档导入、重启和索引回归,d652298f5a9beaf9691dd2339d87b86f0b87edbe
+app/modules/notes/__init__.py,选择复用,notes,快照、草稿与检索回归,3655f15ad40e1816c6f361a0c5d7fda9f683eaa5
+app/modules/notes/repository.py,选择复用,notes,快照、草稿与检索回归,0f431a2ed2c2e0ca64c385bde164031cc56837bd
+app/modules/notes/search.py,选择复用,notes,快照、草稿与检索回归,06e160457b73b53ce19a2320d621c75fdfb144ba
+app/modules/notes/units.py,选择复用,notes,快照、草稿与检索回归,a4e13b45d1138a9504bc5d8dec6ee28aa4b19d4e
+app/modules/notes/worker.py,选择复用,notes,快照、草稿与检索回归,889cafdb2bf9d1aa2af406cc20c857d3caade92c
+app/modules/reading/__init__.py,选择复用,reading,引用、位置、会话及记忆回归,72d257ceaea9f1fc231c517bfb45e1753dcbf8b9
+app/modules/reading/citations.py,选择复用,reading,引用、位置、会话及记忆回归,a32e6e032aa25155c77150013c8c9777402bf54f
+app/modules/reading/context/__init__.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,d2f6dae5403b8ab53a8b986ea2894eb6190d8a35
+app/modules/reading/context/budget.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,addcdf30865975cf5fafdb7585650ff7e044b5b4
+app/modules/reading/context/construction/__init__.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,fd49e8f1ef33907b0a95f7619b17c5d7f2a549f0
+app/modules/reading/context/construction/builder.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,b67f5c8b30443d1153a258f2099f1a563ce605cc
+app/modules/reading/context/providers.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,cf986c694085048e09f7660443a589dff2589471
+app/modules/reading/context/strategy.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,32d0bd7e2e39e5262fe927d735cbc52a13c21abd
+app/modules/reading/contracts.py,选择复用,reading,引用、位置、会话及记忆回归,135bc889d544dbe644451ae9dd9a31c0696c21ad
+app/modules/reading/memory/__init__.py,选择复用,reading,引用、位置、会话及记忆回归,6fc18c45e98b7f7426c8bebab4f2547ace9e80e4
+app/modules/reading/memory/policy.py,选择复用,reading,引用、位置、会话及记忆回归,dc5e16e0bafb38f2bc6e1bdb8698f3ae8cdc0bc5
+app/modules/reading/memory/repository.py,选择复用,reading,引用、位置、会话及记忆回归,cdc67aec396cb0ca0fbd08b8cbcd22604f5fb2f5
+app/modules/reading/memory/service.py,选择复用,reading,引用、位置、会话及记忆回归,c06f8fdcd286871c1f7eff0a599ee9576d1aee40
+app/modules/reading/position.py,选择复用,reading,引用、位置、会话及记忆回归,e0777772b9713a0d72ef85658bc13c0cf55606df
+app/modules/reading/repository.py,选择复用,reading,引用、位置、会话及记忆回归,d1dd2ee412f0ee1eedeecd1c2ec0944b28079139
+app/modules/reading/retrieval.py,提取检索能力,books + bootstrap,权限、索引和召回回归,01952b3756cf5e34222116e2f60c1225e03aa987
+app/modules/reading/service.py,拆分,reading,会话、分支、阅读 Workflow 和历史通过,a8c9b62c2519a248e3c2e2d4c627d6a97849a4ae
+app/modules/reading/state.py,隔离提取,离线历史迁移,完整轮次、分支和笔记核对通过,47c305fa095f3f14e8fd4efde71909601e506483
+app/modules/reading/tools/__init__.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,d9b23aa8ed257d2783c8a70c8d5e5f7c8de0b559
+app/modules/reading/tools/search_book.py,提取业务规则,reading/agent,上下文、授权工具和证据恢复通过,acc9e4860e893d18aee1ac2fd65c80af4bcc7f70
+app/modules/reading/tools/search_web.py,暂不启用,待独立评估,默认无联网工具且无外发,1f6241082ca1cf487e0da986b598ee953b41fc7d
+app/modules/reading/workflows/__init__.py,重写,reading,Agent 直接回答，引用及停止语义通过,c12ec5412525eadace31b0a4571fa8b923f3a2dd
+app/modules/reading/workflows/agent_qa.py,重写,reading,Agent 直接回答，引用及停止语义通过,432bf561d1327e0afe5cb91d7647b6fd2b250612
+app/modules/reading/workflows/grounded_qa.py,重写,reading,Agent 直接回答，引用及停止语义通过,6155d34923ede3ab47084b148db7846e2bdc3b4c
+app/modules/reading/workflows/reading_graph.py,重写,reading,Agent 直接回答，引用及停止语义通过,908b3dd4092bda3354960432ea815aa12ff7aa8a
+app/modules/reading/workflows/web_fallback.py,重写,reading,Agent 直接回答，引用及停止语义通过,58de5654fe3d9a313bfc0cfbe046b1cb7556bf70
+app/modules/runs/__init__.py,提取业务规则,tasks,幂等、权限、取消和断线查询通过,7605f38ebcde1856d3a7f22ff1a009e4cb6cd237
+app/modules/runs/execution.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,f0ae307ee562e53484365584429632d62b6ddd23
+app/modules/runs/outbox.py,提取业务规则,tasks,幂等、权限、取消和断线查询通过,b675a407bc065c9323cdde890779507fb0ed7025
+app/modules/runs/repository.py,提取业务规则,tasks,幂等、权限、取消和断线查询通过,2d9b7067e644cf4599e88eddcade04cb320992b3
+app/modules/runs/worker.py,退出执行链,Harness + bootstrap,新调度和恢复通过，旧任务已隔离,4c727a95d94a1563cf901698553405110845b51d
+app/worker/__init__.py,选择复用,books + bootstrap,文档导入、重启和索引回归,febd4e22330db594314569fc0143aeb59fc97714
+app/worker/__main__.py,选择复用,books + bootstrap,文档导入、重启和索引回归,ed88aff0662590d6df015a9d6a7c6e701de6ad8b
+app/worker/loop.py,选择复用,books + bootstrap,文档导入、重启和索引回归,a2c4d95e6add7ee65e741f0d521a3da9c2d50170

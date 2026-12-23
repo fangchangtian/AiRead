@@ -14,11 +14,13 @@ from ai_read_harness.exceptions import (
     ExecutionTimeoutError,
     RunControlError,
 )
+from ai_read_harness.observability.observer import emit
 from ai_read_harness.run.attempt import RunAttemptOutcome
 from ai_read_harness.run.exceptions import (
     RunRepositoryUnavailable,
     RunResultUnavailable,
 )
+from ai_read_harness.run.executor import SavedInput
 from ai_read_harness.run.lifecycle import RunStatus
 from ai_read_harness.run.models import RunRecord
 from ai_read_harness.run.operations import (
@@ -26,9 +28,8 @@ from ai_read_harness.run.operations import (
     WorkflowOutcome,
     WorkflowSucceeded,
 )
-from ai_read_harness.run.executor import SavedInput
 from ai_read_harness.run.ownership import ClaimedAttempt
-from ai_read_harness.run.repository import RunRepository
+from ai_read_harness.run.repository import RunRepository, UnleasedAttemptRetirement
 from ai_read_harness.run.result import (
     RunCancelled,
     RunCompleted,
@@ -37,7 +38,9 @@ from ai_read_harness.run.result import (
     RunResult,
     RunTimedOut,
 )
+from ai_read_harness.tools.repository import ToolRecovery, ToolRepositoryBinder
 from ai_read_harness.workflows import Workflow, WorkflowInputRepository
+from ai_read_harness.workflows.outputs import WorkflowOutputSnapshot
 
 from .cancellation import WaitExpired, bounded, drain, remaining
 from .config import RuntimeConfig
@@ -66,6 +69,7 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
         self.control = AttemptControl(repository, attempt, config)
         self.workflow = workflow
         self.input = input
+        self.grant_closed = False
         self.workflow_started = False
         self.tasks: set[asyncio.Task] = set()
         self.cleanup_end: float | None = None
@@ -117,12 +121,25 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
             raise RecoveryIncompatible("Saved Workflow input requires its codec")
         elif isinstance(value, SavedInput):
             raise RecoveryResourceMissing("Missing saved Workflow input")
+        version = self.attempt.run.output_codec_version
+        if (
+            version is not None
+            and getattr(getattr(self.workflow, "output_codec", None), "version", None)
+            != version
+        ):
+            raise RecoveryIncompatible("Workflow output codec changed")
         if control.owner.attempt == 1:
             entry = self.workflow.run
         else:
             entry = getattr(self.workflow, "resume", None)
             if not iscoroutinefunction(entry):
                 raise RecoveryIncompatible("Successor requires explicit async resume")
+            if isinstance(self.repository, ToolRecovery):
+                checked = await self.repository.recover_tool_attempts(control.owner)
+                control.unverified_tools.update(checked)
+                await control.ensure_active()
+            elif isinstance(self.repository, ToolRepositoryBinder):
+                raise RecoveryIncompatible("Tool storage requires takeover support")
         control.check_local_active()
         with _workflow_scope(self._issuer, control, input_restored=declared) as context:
             self.workflow_started = True
@@ -150,15 +167,27 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
             watch.result()
         try:
             self.output = work.result()
+            snapshot = None
+            if self.attempt.run.output_codec_version is not None:
+                snapshot = WorkflowOutputSnapshot.encode(
+                    self.attempt.run,
+                    getattr(self.workflow, "output_codec"),
+                    self.output,
+                )
         except (RunControlError, RunRepositoryUnavailable):
             raise
-        except Exception:
+        except Exception as exc:
             # Admission/restore errors precede Workflow.run and cannot be its outcome.
             if not self.workflow_started:
                 raise
-            fact = WorkflowFailed(failure=RunFailure.workflow_failed())
+            # Only static, explicitly declared failures may cross the workflow boundary.
+            declared = getattr(type(self.workflow), "public_failures", None)
+            failure = declared.get(type(exc)) if isinstance(declared, dict) else None
+            fact = WorkflowFailed(
+                failure=failure if isinstance(failure, RunFailure) else RunFailure.workflow_failed()
+            )
         else:
-            fact = WorkflowSucceeded()
+            fact = WorkflowSucceeded(output_snapshot=snapshot)
         # A concurrent monitor may be reconfirming authority. Do not publish yet.
         await c.ensure_active()
         return fact
@@ -209,6 +238,9 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
             record = await self._commit(fact, deadline)
         except WaitExpired as exc:
             raise RunRepositoryUnavailable("Terminal confirmation timed out") from exc
+        self.grant_closed = True
+        if record.status.terminal and record.last_attempt == self.control.owner.attempt:
+            emit("run_finalized", outcome=record.status.value)
         if record.status is RunStatus.CANCELLED:
             return RunCancelled(run_id=record.run_id)
         if record.status is RunStatus.TIMED_OUT:
@@ -226,12 +258,18 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
         if self.control.state is _OwnershipState.LOST:
             return
         try:
-            await bounded(
+            record = await bounded(
                 self.repository.release(
                     self.control.owner, outcome=outcome, error_code=code
                 ),
                 deadline,
             )
+            self.grant_closed = True
+            if (
+                record.status.terminal
+                and record.last_attempt == self.control.owner.attempt
+            ):
+                emit("run_finalized", outcome=record.status.value)
         except Exception:
             # Best effort only. Preserve the original control or host exception.
             pass
@@ -270,7 +308,10 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
                 raise
             except RunControlError as error:
                 return await self._controlled_stop(error)
-            except RunRepositoryUnavailable:
+            except RunRepositoryUnavailable as error:
+                # No terminal write has begun. A fenced release can succeed even
+                # when one input or storage operation was unavailable.
+                await self._release(RunAttemptOutcome.EXECUTION_FAILED, error.code)
                 raise
             except Exception:
                 await self._release(
@@ -284,4 +325,18 @@ class _AttemptRuntime(Generic[InputT, OutputT]):
         finally:
             deadline = self._stop()
             self.control.phase = _ExecutionPhase.CLOSED
-            await drain(self.tasks, deadline)
+            try:
+                await drain(self.tasks, deadline)
+            finally:
+                if (
+                    not self.grant_closed
+                    and self.control.owner.lease_until is None
+                    and isinstance(self.repository, UnleasedAttemptRetirement)
+                ):
+                    # A terminal write may be unconfirmed. Never resubmit it.
+                    # The in-process authority fences late writes under its lock.
+                    try:
+                        await self.repository.retire_unleased(self.control.owner)
+                    except Exception:
+                        # Preserve the original control or storage error.
+                        pass

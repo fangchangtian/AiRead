@@ -45,12 +45,18 @@ def test_installed_harness_direct_execution(tmp_path):
         assert (installed / scripts / script.name).read_bytes() == script.read_bytes()
     (metadata,) = installed.glob("ai_read_harness-*.dist-info/METADATA")
     requirements = [
-        line for line in metadata.read_text(encoding="utf-8").splitlines()
+        line
+        for line in metadata.read_text(encoding="utf-8").splitlines()
         if line.startswith("Requires-Dist: psycopg")
     ]
     assert len(requirements) == 2
     assert all("extra ==" in line and "postgres" in line for line in requirements)
-    for example in ("direct_workflow.py", "direct_agent.py"):
+    for example, args, output in (
+        ("direct_workflow.py", (), "words=3"),
+        ("direct_agent.py", (), "words=3"),
+        ("direct_agent.py", ("--text", "one two three four"), "words=4"),
+        ("direct_agent.py", ("--max-steps", "1"), "stopped=AGENT_STEP_LIMIT steps=1"),
+    ):
         shutil.copyfile(PACKAGE / "examples" / example, tmp_path / example)
         assert (
             run(
@@ -61,7 +67,8 @@ from pathlib import Path
 root = Path("installed").resolve()
 sys.path.insert(0, str(root))
 sys.modules["psycopg"] = sys.modules["psycopg_pool"] = None
-runpy.run_path(sys.argv[1], run_name="__main__")
+sys.argv.pop(0)
+runpy.run_path(sys.argv[0], run_name="__main__")
 modules = dict(sys.modules)
 assert "ai_read_harness" in modules
 for name, module in modules.items():
@@ -69,10 +76,15 @@ for name, module in modules.items():
         assert Path(module.__file__).resolve().is_relative_to(root), name
     assert name.split('.')[0] not in {"app", "pytest"}, name
 assert "ai_read_harness.middleware" not in modules
-if sys.argv[1] == "direct_workflow.py":
+if sys.argv[0] == "direct_workflow.py":
     assert "ai_read_harness.agent" not in modules
+else:
+    assert "ai_read_harness.agent.strategies.react.graph" in modules
+    assert "ai_read_harness.agent.checkpoint" in modules
+    assert "langgraph.graph" in modules
 """,
                 example,
+                *args,
             )
-            == "words=3"
+            == output
         )

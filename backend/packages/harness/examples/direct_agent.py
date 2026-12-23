@@ -1,15 +1,25 @@
 """Offline example with one model decision, one pure tool and a final answer."""
 
+import argparse
 import asyncio
 import json
 
-from ai_read_harness.agent import AgentConfig, AgentLimits, ToolExecutionRequest
+from ai_read_harness.agent import (
+    AgentConfig,
+    AgentDependencies,
+    AgentInput,
+    AgentLimits,
+    AgentResult,
+    AgentRunner,
+    AgentStopped,
+)
+from ai_read_harness.agent.strategies.react import REACT
 from ai_read_harness.assembly import memory_runtime
 from ai_read_harness.checkpoints import WorkflowIdentity
+from ai_read_harness.context import ContextPipeline
 from ai_read_harness.models import (
     FinishReason,
     InputTokenCount,
-    ModelAdapter,
     ModelBehavior,
     ModelCapabilities,
     ModelMessage,
@@ -18,26 +28,28 @@ from ai_read_harness.models import (
     ModelSettings,
     ModelToolCall,
 )
+from ai_read_harness.observability import LoggingObserver
 from ai_read_harness.run.result import RunCompleted
 from ai_read_harness.run.service import RunService
 from ai_read_harness.runtime.execution import AgentExecutionFactory
-from ai_read_harness.tools import ToolBinding, ToolEffect, ToolExecutor, ToolRegistry
+from ai_read_harness.tools import ToolBinding, ToolEffect, ToolRegistry
 from ai_read_harness.workflows import WorkflowContext
 
 
-CONFIG = AgentConfig(
-    name="word-count",
-    instructions="Count the words in the input using the supplied tool.",
-    model_settings=ModelSettings(model="offline", max_output_tokens=64),
-    limits=AgentLimits(max_steps=2),
-    allowed_tools=("text__count",),
-    model_timeout_seconds=5,
-    default_tool_timeout_seconds=2,
-)
+def configuration(max_steps: int) -> AgentConfig:
+    return AgentConfig(
+        name="word-count",
+        instructions="Count the words in the input using the supplied tool.",
+        model_settings=ModelSettings(model="offline", max_output_tokens=64),
+        limits=AgentLimits(max_steps=max_steps),
+        allowed_tools=("text__count",),
+        model_timeout_seconds=5,
+        default_tool_timeout_seconds=2,
+    )
 
 
 class OfflineModel:
-    """A deterministic ModelAdapter for this fixed two-call example."""
+    """A deterministic ModelAdapter for this offline word-count example."""
 
     behavior = ModelBehavior(
         provider="offline", behavior_version="1", counting_version="1", generation={}
@@ -59,7 +71,7 @@ class OfflineModel:
             call = ModelToolCall(
                 provider_call_id="first",
                 name=request.tools[0].name,
-                arguments={"text": last.content},
+                arguments={"text": json.loads(last.content)["task"]},
             )
             return ModelResponse(
                 finish_reason=FinishReason.TOOL_CALLS,
@@ -80,65 +92,24 @@ class CountWithTool:
     identity = WorkflowIdentity(name="count-with-tool", version="1")
 
     def __init__(
-        self,
-        factory: AgentExecutionFactory,
-        model: ModelAdapter,
-        registry: ToolRegistry,
+        self, runner: AgentRunner, config: AgentConfig, dependencies: AgentDependencies
     ):
-        self.factory = factory
-        self.model = model
-        self.registry = registry
+        self.runner = runner
+        self.config = config
+        self.dependencies = dependencies
 
-    async def run(self, input: str, *, context: WorkflowContext) -> str:
-        execution = await self.factory.create(context=context, config=CONFIG)
-        view = self.registry.view(execution.context, allowed_names=CONFIG.allowed_tools)
-        executor = ToolExecutor(
-            view, default_timeout_seconds=CONFIG.default_tool_timeout_seconds
-        )
-        messages = (
-            ModelMessage(role="system", content=CONFIG.instructions),
-            ModelMessage(role="user", content=input),
+    async def run(self, input: str, *, context: WorkflowContext) -> AgentResult:
+        return await self.runner.run(
+            context=context,
+            input=AgentInput(task=input),
+            config=self.config,
+            dependencies=self.dependencies,
+            resource_scope={},
         )
 
-        async def respond(history):
-            request = ModelRequest(
-                **CONFIG.model_settings.model_dump(),
-                messages=history,
-                tools=view.model_tools(),
-            )
-            return await execution.invoke_model(
-                self.model, request, timeout_seconds=CONFIG.model_timeout_seconds
-            )
 
-        decision = await respond(messages)
-        if decision.finish_reason is not FinishReason.TOOL_CALLS:
-            raise ValueError("Expected a tool decision")
-        (call,) = decision.message.tool_calls
-        result = await execution.execute_tool(
-            executor,
-            ToolExecutionRequest(
-                decision_id="count",
-                step=1,
-                index=0,
-                name=call.name,
-                arguments=call.arguments,
-            ),
-        )
-        if result.error_code:
-            raise RuntimeError(result.error_code)
-        reply = ModelMessage(
-            role="tool",
-            tool_call_id=call.provider_call_id,
-            content=json.dumps({"output": result.output}),
-        )
-        final = await respond((*messages, decision.message, reply))
-        if final.finish_reason is not FinishReason.STOP or not final.message.content:
-            raise ValueError("Expected a final answer")
-        return final.message.content
-
-
-async def main() -> None:
-    runtime = memory_runtime()
+async def main(text: str, max_steps: int, observe: bool = False) -> None:
+    runtime = memory_runtime(observers=(LoggingObserver(),) if observe else ())
     service = RunService(runtime=runtime)
     factory = AgentExecutionFactory(runtime=runtime)
     registry = ToolRegistry()
@@ -157,12 +128,27 @@ async def main() -> None:
             },
         )
     )
-    workflow = CountWithTool(factory, OfflineModel(), registry)
-    result = await service.run(workflow=workflow, input="Hello from Harness")
+    workflow = CountWithTool(
+        runner=AgentRunner(graph=REACT, host=factory),
+        config=configuration(max_steps),
+        dependencies=AgentDependencies(
+            model=OfflineModel(), registry=registry, context_builder=ContextPipeline()
+        ),
+    )
+    result = await service.run(workflow=workflow, input=text)
     if not isinstance(result, RunCompleted):
         raise RuntimeError(result.status)
-    print(result.output)
+    outcome = result.output
+    if isinstance(outcome, AgentStopped):
+        print(f"stopped={outcome.reason.value} steps={outcome.usage.steps}")
+    else:
+        print(outcome.answer)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--text", default="Hello from Harness")
+    parser.add_argument("--max-steps", type=int, default=2)
+    parser.add_argument("--observe", action="store_true", help="Show execution events")
+    args = parser.parse_args()
+    asyncio.run(main(args.text, args.max_steps, args.observe))

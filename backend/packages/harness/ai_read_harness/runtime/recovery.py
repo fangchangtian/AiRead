@@ -119,6 +119,7 @@ class AgentRecovery:
     snapshot: AgentRecoverySnapshot
     checkpoints: ScopedCheckpoints
     materials: MaterialRecovery
+    had_snapshot: bool
 
 
 class RecoveryFactory:
@@ -224,4 +225,5 @@ class RecoveryFactory:
                     control.owner, context=context.run_context, agent=True
                 ),
             ),
+            had_snapshot=saved is not None,
         )

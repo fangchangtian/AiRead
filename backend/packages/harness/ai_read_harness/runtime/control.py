@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime
 from enum import Enum, auto
+from uuid import UUID
 
 from ai_read_harness.exceptions import ExecutionTimeoutError, RunControlError
 from ai_read_harness.run.context import RunContext
@@ -47,6 +48,7 @@ class AttemptControl:
         self.context: RunContext | None = None
         self.lease_end: float | None = None
         self.renew_at: float | None = None
+        self.unverified_tools: set[UUID] = set()
         self.stop: RunControlError | RunRepositoryUnavailable | None = None
         self.stopped: asyncio.Future[None] = self.loop.create_future()
 

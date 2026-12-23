@@ -51,6 +51,12 @@ class PreparedToolCall:
     def effect(self) -> ToolEffect:
         return self._binding.effect
 
+    def require_allowed_effect(self) -> None:
+        if self.effect not in (ToolEffect.PURE, ToolEffect.READ_ONLY):
+            raise ToolCallRejected(
+                self._call.call_id, "Tool effect is not permitted", reason="TOOL_EFFECT_DENIED"
+            )
+
     @property
     def retry_policy(self) -> RetryPolicy:
         """Persist the full policy, even when the legacy call only carries retry_safe."""
@@ -103,6 +109,7 @@ class ToolExecutor:
         call = prepared.call
         if prepared._view is not self._view:
             raise ToolCallRejected(call.call_id, "Tool call belongs to a different tool view")
+        prepared.require_allowed_effect()
         # Deliver any queued task cancellation before dispatch, even for handlers that do not suspend.
         await asyncio.sleep(0)
         self._check_run_deadline(call.call_id)

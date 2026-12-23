@@ -53,6 +53,7 @@ class _Tables:
         run_id: Identifier,
         *,
         call_id: Identifier | None = None,
+        call_ids: tuple[str, ...] | None = None,
         terminal: bool = False,
     ) -> list[ToolExecution]:
         # Keep JSON numbers and null intact. Only project the latest attempt.
@@ -71,6 +72,11 @@ class _Tables:
         if call_id is not None:
             await cur.execute(
                 statement + sql.SQL(" WHERE r.call_id=%s"), (run_id, call_id)
+            )
+        elif call_ids is not None:
+            await cur.execute(
+                statement + sql.SQL(" WHERE r.call_id = ANY(%s)"),
+                (run_id, list(call_ids)),
             )
         else:
             predicate = (
@@ -259,6 +265,11 @@ class PostgresToolExecutionRepository(ToolOperations):
             state = await runs._locked_state(cur, self._owner.run_id)
             authorize(state, self._owner, await runs._store.authority_now(cur))
             yield cur
+
+    async def get_many(self, call_ids: tuple[str, ...]) -> dict[str, ToolExecution]:
+        async with self._authorized() as cur:
+            items = await self._tables.read(cur, self._owner.run_id, call_ids=call_ids)
+            return {item.record.call_id: item for item in items}
 
     async def list_unresolved(self) -> list[ToolExecution]:
         async with self._authorized() as cur:

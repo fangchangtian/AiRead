@@ -117,9 +117,21 @@ class InMemoryToolExecutionRepository(ToolOperations):
                 else ()
             )
 
-    async def list_unresolved(self) -> list[ToolExecution]:
+    async def get_many(self, call_ids: tuple[str, ...]) -> dict[str, ToolExecution]:
         async with self._store._boundary():
             data, _ = self._partition()
+            return {
+                key: data.calls[key].current.model_copy(deep=True)
+                for key in call_ids
+                if key in data.calls
+            }
+
+    async def list_unresolved(self) -> list[ToolExecution]:
+        async with self._store._boundary():
+            self._authorize()
+            data = self._store._tools.get(self._owner.run_id)
+            if data is None:
+                return []
             return [
                 entry.current.model_copy(deep=True)
                 for entry in data.calls.values()

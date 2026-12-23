@@ -41,17 +41,25 @@ def structure(
     document: ParsedDocument, max_chars: int, *, paragraph_boundaries: bool = False
 ) -> tuple[str, list[Section]]:
     """Use end-exclusive Python character offsets in blocks joined with '\\n\\n'."""
+    if max_chars <= 0:
+        raise ValueError("Expected a positive chunk length")
     sections = [Section()]
     heading_stack: list[tuple[int, str]] = []
     texts: list[str] = []
     cursor = 0
     previous = None
 
+    source = document.source_text
     for block in document.blocks:
         text = block.text.strip()
         if not text:
             continue
         leading_spaces = len(block.text) - len(block.text.lstrip())
+        if source is not None:
+            pos = block.source_start
+            if pos is None or pos < cursor or not source.startswith(block.text, pos) or source[cursor:pos].strip():
+                raise ValueError("Invalid document source offsets")
+            cursor = pos + leading_spaces
         if block.kind == "heading":
             while heading_stack and heading_stack[-1][0] >= block.level:
                 heading_stack.pop()
@@ -148,7 +156,15 @@ def structure(
                 start = stop
                 sentence_start = False
         previous = block
-        texts.append(text)
-        cursor += len(text) + 2
+        if source is not None:
+            cursor = pos + len(block.text)
+        else:
+            texts.append(text)
+            cursor += len(text) + 2
+
+    if source is not None:
+        if source[cursor:].strip():
+            raise ValueError("Incomplete source coverage")
+        return source, [section for section in sections if section.units]
 
     return "\n\n".join(texts), [section for section in sections if section.units]

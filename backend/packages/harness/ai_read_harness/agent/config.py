@@ -11,6 +11,12 @@ from ai_read_harness.models.settings import ModelSettings
 from ai_read_harness.tools.registry import valid_public_name
 
 
+class PolicyIdentity(Contract):
+    name: Identifier
+    version: Identifier
+    configuration: JSONObject
+
+
 class AgentLimits(Contract):
     """Count completed model responses, including the final answer and truncated responses."""
 

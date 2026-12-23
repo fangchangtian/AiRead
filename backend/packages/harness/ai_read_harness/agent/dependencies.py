@@ -7,6 +7,7 @@ from ai_read_harness.models import ModelAdapter
 from ai_read_harness.tools.registry import ToolRegistry
 
 from .context import BeforeModelCheck
+from .receipts import RequestReceipts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -15,3 +16,8 @@ class AgentDependencies:
     registry: ToolRegistry
     context_builder: ContextBuilder
     checks: tuple[BeforeModelCheck, ...] = ()
+    receipts: RequestReceipts | None = None
+
+    def __post_init__(self) -> None:
+        # Capture the order even if the host supplied a mutable collection.
+        object.__setattr__(self, "checks", tuple(self.checks))

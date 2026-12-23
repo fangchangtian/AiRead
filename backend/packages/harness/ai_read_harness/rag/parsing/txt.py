@@ -34,7 +34,7 @@ _PLAIN_HEADING_RE = re.compile(
 )
 
 
-def decode_text(data: bytes) -> str:
+def decode_text(data: bytes, *, preserve_spacing: bool = False) -> str:
     """把 txt 字节解码成字符串。
 
     只支持 UTF-8（含 BOM）、UTF-16（带 BOM）和 GB18030；
@@ -48,14 +48,14 @@ def decode_text(data: bytes) -> str:
             text = data.decode("utf-16")
         except UnicodeDecodeError as exc:
             raise UnsupportedEncodingError() from exc
-        return _normalize_text(text, original=data)
+        return _normalize_text(text, preserve_spacing=preserve_spacing)
 
     for encoding in _ENCODINGS:
         try:
             text = data.decode(encoding)
         except UnicodeDecodeError:
             continue
-        return _normalize_text(text, original=data)
+        return _normalize_text(text, preserve_spacing=preserve_spacing)
 
     raise UnsupportedEncodingError()
 
@@ -97,12 +97,18 @@ def _is_heading(line: str) -> bool:
     return bool(_PLAIN_HEADING_RE.match(line))
 
 
-def _normalize_text(text: str, *, original: bytes) -> str:
+def _normalize_text(text: str, *, preserve_spacing: bool) -> str:
     """统一换行、去掉行尾空白、压缩连续空行；顺便拦住二进制文件。"""
     if "\x00" in text:
         raise UnsupportedEncodingError("文件看起来是二进制，不是文本")
 
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if preserve_spacing:
+        if not text.strip():
+            raise EmptyDocumentError()
+        if not any(char.isprintable() and not char.isspace() for char in text):
+            raise UnsupportedEncodingError()
+        return text
     lines = [line.rstrip() for line in text.split("\n")]
     text = "\n".join(lines)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()

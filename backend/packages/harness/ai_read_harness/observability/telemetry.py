@@ -6,6 +6,7 @@ from uuid import uuid4
 from structlog import contextvars, get_logger
 
 from ai_read_harness.events.models import RunEvent
+from ai_read_harness.events.progress import ProgressEvent
 from ai_read_harness.exceptions import ExecutionTimeoutError
 from ai_read_harness.run.context import RunContext
 from ai_read_harness.run.exceptions import RunCancellationRequested, RunOwnershipLost
@@ -52,3 +53,10 @@ async def run_telemetry(context: RunContext):
             except Exception:
                 # Telemetry failures must never replace the execution outcome.
                 pass
+
+
+class LoggingObserver:
+    """Only the approved scalar fields, never the request or execution context."""
+
+    def observe(self, event: ProgressEvent) -> None:
+        logger.info("harness_event", **event.model_dump(mode="json", exclude_none=True))

@@ -1,47 +1,156 @@
+import asyncio
+import os
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import Mock
 
+import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import Depends
+from pydantic import ValidationError
 
-from app.bootstrap import api
-from app.bootstrap import reading as reading_bootstrap
-from app.core.settings import RuntimeSettings
-
-
-def test_runtime_environment_overrides_yaml(monkeypatch):
-    monkeypatch.delenv("READING_TURN_TIMEOUT_SECONDS", raising=False)
-    assert RuntimeSettings(_env_file=None).turn_timeout_seconds == 45
-    monkeypatch.setenv("READING_TURN_TIMEOUT_SECONDS", "12")
-    assert RuntimeSettings(_env_file=None).turn_timeout_seconds == 12
+from app.bootstrap.api import create_app
+from app.config import Settings
+from app.shared.auth import get_current_user_id
 
 
-async def test_lifespan_closes_partial_startup_resources(monkeypatch):
-    storage = SimpleNamespace(start=AsyncMock(), aclose=AsyncMock())
-    queue = SimpleNamespace(start=AsyncMock(side_effect=RuntimeError("queue failed")), aclose=AsyncMock())
-    locks = SimpleNamespace(dispose=AsyncMock())
-    close_database = AsyncMock()
-    release_checkpoint = AsyncMock()
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch):
+    for key in Settings.model_fields:
+        monkeypatch.delenv(key.upper(), raising=False)
+
+
+def test_api_config_isolated_from_legacy_settings(monkeypatch):
+    monkeypatch.setenv("DB_PORT", "invalid")
+    monkeypatch.setenv("APP_PORT", "9010")
+    config = Settings(_env_file=None)
+    assert config.app_port == 9010
+    assert config.app_database_url is None
+    assert Settings(_env_file=None, app_port=8000).app_port == 8000
+    with pytest.raises(ValidationError) as invalid:
+        Settings(_env_file=None, app_database_url="https://user:password@localhost/db")
+    assert "password" not in str(invalid.value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, app_port=65536)
+
+
+async def test_minimal_api_without_workers_or_database():
+    factory = Mock(side_effect=AssertionError("Unexpected connection"))
+    app = create_app(Settings(_env_file=None), database_factory=factory)
+    tasks = asyncio.all_tasks()
+    async with app.router.lifespan_context(app):
+        assert not hasattr(app.state, "harness_store")
+        assert asyncio.all_tasks() == tasks
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.get("/health", headers={"X-Request-Id": "health-1"})
+            assert response.json() == {"status": "ok"}
+            assert response.headers["X-Request-Id"] == "health-1"
+            for path in ("/api/v1/runs", "/api/v1/books"):
+                response = await client.post(path)
+                assert response.status_code == 404
+                assert response.json()["code"] == "NOT_FOUND"
+    factory.assert_not_called()
+
+
+@pytest.mark.parametrize("development", [False, True])
+async def test_identity_requires_explicit_development_mode(development):
+    app = create_app(Settings(_env_file=None, app_dev_auth=development))
+
+    @app.get("/identity")
+    async def identity(user: str = Depends(get_current_user_id)):
+        return user
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        for headers in (
+            [],
+            [("X-User-Id", " ")],
+            [("X-User-Id", "a"), ("X-User-Id", "b")],
+        ):
+            assert (await client.get("/identity", headers=headers)).status_code == 401
+        response = await client.get("/identity", headers={"X-User-Id": "u1"})
+        if development:
+            assert response.json() == "u1"
+        else:
+            assert response.status_code == 401
+            assert response.json()["code"] == "UNAUTHORIZED"
+
+
+async def test_lifespan_releases_store_on_failure_and_restart():
+    events = []
+    store = object()
 
     @asynccontextmanager
-    async def checkpointer():
+    async def database(url):
+        assert url == settings.app_database_url
+        events.append("open")
         try:
-            yield object()
+            yield store
         finally:
-            await release_checkpoint()
+            assert not hasattr(app.state, "harness_store")
+            events.append("close")
 
-    monkeypatch.setattr(reading_bootstrap, "build_object_storage", lambda _: storage)
-    monkeypatch.setattr(reading_bootstrap, "build_ingest_queue", lambda _: queue)
-    monkeypatch.setattr(reading_bootstrap, "create_async_engine", lambda *args, **kwargs: locks)
-    monkeypatch.setattr(reading_bootstrap, "check_database", AsyncMock())
-    monkeypatch.setattr(reading_bootstrap, "close_database", close_database)
-    monkeypatch.setattr(reading_bootstrap, "open_checkpointer", checkpointer)
+    settings = Settings(_env_file=None, app_database_url="postgresql://localhost/test")
+    app = create_app(settings, database_factory=database)
+    with pytest.raises(RuntimeError, match="shutdown"):
+        async with app.router.lifespan_context(app):
+            assert app.state.harness_store is store
+            raise RuntimeError("shutdown")
+    async with app.router.lifespan_context(app):
+        assert app.state.harness_store is store
+    assert events == ["open", "close"] * 2
 
-    app = FastAPI()
-    with pytest.raises(RuntimeError, match="queue failed"):
-        async with api.lifespan(app):
-            pytest.fail("Startup should have failed before serving requests")
-    for closed in (storage.aclose, queue.aclose, locks.dispose, release_checkpoint, close_database):
-        closed.assert_awaited_once()
-    assert not hasattr(app.state, "reading_service")
+
+async def test_partial_startup_failure_closes_database(monkeypatch):
+    from app.infrastructure import database
+
+    events = []
+
+    class Incompatible:
+        async def check_compatibility(self):
+            raise RuntimeError("incompatible")
+
+    @asynccontextmanager
+    async def connect(dsn):
+        try:
+            yield Incompatible()
+        finally:
+            events.append("closed")
+
+    monkeypatch.setattr(database.PostgresStore, "connect", connect)
+    app = create_app(
+        Settings(_env_file=None, app_database_url="postgresql://localhost/test")
+    )
+    with pytest.raises(RuntimeError, match="incompatible"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("Must not serve during a failed startup")
+    assert events == ["closed"]
+    assert not hasattr(app.state, "harness_store")
+
+
+def test_postgres_cold_start():
+    # This separate opt-in database must be empty. Never migrate the configured App DB.
+    dsn = os.environ.get("TEST_EMPTY_APP_POSTGRES_URL")
+    if not dsn:
+        pytest.skip("Requires a disposable, empty test database")
+    from ai_read_harness.storage.postgres import PostgresStore, SchemaMismatch
+    from psycopg_pool import PoolClosed
+
+    async def exercise():
+        app = create_app(Settings(_env_file=None, app_database_url=dsn))
+        with pytest.raises(SchemaMismatch):
+            async with app.router.lifespan_context(app):
+                pytest.fail("Unexpected existing schema")
+        async with PostgresStore.connect(dsn) as store:
+            assert await store.current_version() == 0
+            version = await store.migrate()
+        async with app.router.lifespan_context(app):
+            running = app.state.harness_store
+            assert await running.current_version() == version
+        with pytest.raises(PoolClosed):
+            await running.current_version()
+
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        runner.run(exercise())

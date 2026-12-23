@@ -5,7 +5,7 @@ from ai_read_harness.rag.chunking.options import ChunkingOptions
 from ai_read_harness.rag.parsing.types import ParsedDocument
 from ai_read_harness.rag.ports import Embedder
 
-from .paragraphs import paragraph_ranges
+from .paragraphs import _candidates, paragraph_ranges
 from .semantic import semantic_breaks
 from .structure import Unit, structure
 
@@ -25,46 +25,80 @@ async def run(
     chunks: list[Chunk] = []
     for section in sections:
         units = section.units
-        ends = [unit.end for unit in units]
         scores = (
             await semantic_breaks(text, units, embedder, settings.semantic_percentile)
             if settings.semantic_enabled and embedder is not None
             else {}
         )
-        start = 0
-        previous_end = 0
-        while start < len(units):
-            offset = units[start].start
-            limit = bisect_right(ends, offset + settings.max_chars, lo=start)
-            if limit <= previous_end:
-                start = previous_end
-                continue
-            end = _choose_end(units, scores, settings, start, previous_end, limit)
+        _append_section(text, section, settings, scores, version, chunks)
+    return chunks
+
+
+def structural_chunks(
+    document: ParsedDocument, settings: ChunkingOptions
+) -> list[Chunk]:
+    """Synchronous structure-only path for CPU workers without an embedder."""
+    text, sections = structure(document, settings.max_chars)
+    chunks = []
+    for section in sections:
+        _append_section(text, section, settings, {}, "structure-v1", chunks)
+    return chunks
+
+
+def _append_section(text, section, settings, scores, version, chunks):
+    units = section.units
+    ends = [unit.end for unit in units]
+    start = 0
+    previous_end = 0
+    while start < len(units):
+        offset = units[start].start
+        limit = bisect_right(ends, offset + settings.max_chars, lo=start)
+        if limit <= previous_end:
+            start = previous_end
+            continue
+        end = _choose_end(units, scores, settings, start, previous_end, limit)
+        chunks.append(
+            _make_chunk(
+                text, units[start:end], section.heading_path, len(chunks), version
+            )
+        )
+        if end == len(units):
+            break
+        previous_end = end
+        start = max(start + 1, end - settings.overlap_sentences)
+
+
+def paragraph_chunks(document: ParsedDocument, settings: ChunkingOptions) -> list[Chunk]:
+    """Use the same paragraph boundaries for local ingestion and scoped search."""
+    fine_limit = min(settings.paragraph_max_chars, settings.max_chars)
+    text, sections = structure(document, fine_limit, paragraph_boundaries=True)
+    chunks: list[Chunk] = []
+    for section in sections:
+        for start, end in _candidates(section.units, settings):
             chunks.append(
                 _make_chunk(
-                    text, units[start:end], section.heading_path, len(chunks), version
+                    text,
+                    section.units[start:end],
+                    section.heading_path,
+                    len(chunks),
+                    "paragraph-structure-v2",
                 )
             )
-            if end == len(units):
-                break
-            previous_end = end
-            start = max(start + 1, end - settings.overlap_sentences)
     return chunks
 
 
 async def _chunk_paragraphs(
     document: ParsedDocument, settings: ChunkingOptions, embedder: Embedder | None
 ) -> list[Chunk]:
+    if not settings.semantic_enabled or embedder is None:
+        return paragraph_chunks(document, settings)
     fine_limit = min(settings.paragraph_max_chars, settings.max_chars)
     text, sections = structure(document, fine_limit, paragraph_boundaries=True)
-    semantic_embedder = embedder if settings.semantic_enabled else None
-    version = (
-        "paragraph-v2" if semantic_embedder is not None else "paragraph-structure-v2"
-    )
+    version = "paragraph-v2"
     chunks: list[Chunk] = []
     for section in sections:
         ranges = await paragraph_ranges(
-            text, section.units, settings, semantic_embedder
+            text, section.units, settings, embedder
         )
         for start, end in ranges:
             chunks.append(

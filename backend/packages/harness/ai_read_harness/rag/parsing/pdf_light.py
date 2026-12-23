@@ -134,9 +134,20 @@ def extract_pdf_light(data: bytes, *, max_pages: int = 2000) -> LightPdfResult:
         doc.close()
 
 
+def reading_headings(page: pymupdf.Page, text: str):
+    """Use layout only as evidence. Never shift the reader's glyph offsets."""
+    lines = _page_lines(page)
+    base = _body_font_size([lines])
+    candidates = {line.text:_heading_level(line,base) for line in lines if _is_heading(line,base)}
+    for match in re.finditer(r"[^\n]+",text):
+        title = match.group().strip()
+        if title in candidates:
+            yield match.start(), candidates[title], title
+
+
 def _page_lines(page: pymupdf.Page) -> list[_Line]:
     """取一页的 line 级文本，保留字号和坐标。"""
-    raw = page.get_text("dict")
+    raw = page.get_text("dict",flags=pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES)
     lines: list[_Line] = []
 
     for block in raw.get("blocks", []):

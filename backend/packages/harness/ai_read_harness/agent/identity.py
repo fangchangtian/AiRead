@@ -5,16 +5,10 @@ from ai_read_harness.contracts import Contract, Identifier, JSONObject
 from ai_read_harness.models import ModelBehavior, ModelCapabilities, ModelSettings
 from ai_read_harness.tools.registry import ToolView
 
-from .config import AgentConfig
+from .config import AgentConfig, PolicyIdentity
 from .context import authorized_tools
 from .input import AgentInput
 from .state import input_fingerprint
-
-
-class PolicyIdentity(Contract):
-    name: Identifier
-    version: Identifier
-    configuration: JSONObject
 
 
 class InputIdentity(Contract):

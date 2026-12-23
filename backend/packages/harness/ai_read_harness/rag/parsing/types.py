@@ -41,6 +41,7 @@ class Block:
     meta: dict[str, Any] = field(default_factory=dict)
     # Offset in the page's normalized blocks joined with two newlines.
     page_char_start: int | None = None
+    source_start: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,7 @@ class ParsedDocument:
     parser: str
     page_count: int | None = None
     quality: QualityReport | None = None
+    source_text: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
